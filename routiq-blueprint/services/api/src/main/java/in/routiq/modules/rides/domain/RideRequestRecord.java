@@ -19,6 +19,7 @@ public record RideRequestRecord(
     Instant windowEnd,
     int seatsNeeded,
     int maxWalkMeters,
+    Integer preferredWheelerCount,
     String status,
     Instant createdAt
 ) {

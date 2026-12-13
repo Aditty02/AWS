@@ -13,10 +13,14 @@ export interface HealthResponse {
     firebaseAuthEnabled: boolean;
     mapboxServerTokenConfigured: boolean;
     locationRetentionHours: number;
+    smsProvider?: string;
+    storageProvider?: string;
+    cacheProvider?: string;
   };
 }
 
 export type GroupPreference = "MIXED" | "WOMEN_ONLY" | "MEN_ONLY";
+export type VehicleType = "TWO_WHEELER" | "THREE_WHEELER" | "FOUR_WHEELER" | "CAR" | "OTHER";
 
 export interface StudentMe {
   id: string;
@@ -28,17 +32,20 @@ export interface StudentMe {
   displayName: string;
   avatarRef: string | null;
   groupPreference: GroupPreference;
+  preferredWheelerCount: number | null;
 }
 
 export interface StudentPreferences {
   genderOptional: string | null;
   groupPreference: GroupPreference;
+  preferredWheelerCount: number | null;
   privacyFlagsJson: string;
 }
 
 export interface Vehicle {
   id: string;
-  vehicleType: "CAR" | "TWO_WHEELER";
+  vehicleType: VehicleType;
+  wheelerCount: number;
   makeModel: string | null;
   color: string;
   registrationLast4: string | null;
@@ -59,11 +66,21 @@ export interface PickupPoint {
   distanceMeters: number;
 }
 
+export interface MeetHalfwayCandidate {
+  pickupPoint: PickupPoint;
+  walkingDistanceMeters: number;
+  walkingDurationSeconds: number;
+  driverDetourSeconds: number;
+  combinedCostSeconds: number;
+}
+
 export interface RideOffer {
   id: string;
   driverStudentId: string;
   driverDisplayName: string;
   vehicleId: string;
+  vehicleType: VehicleType;
+  wheelerCount: number;
   originLat: number;
   originLng: number;
   destLat: number;
@@ -99,6 +116,7 @@ export interface RideRequest {
   windowEnd: string;
   seatsNeeded: number;
   maxWalkMeters: number;
+  preferredWheelerCount: number | null;
   status: string;
   createdAt: string;
 }
@@ -163,6 +181,8 @@ export interface RideGroupDetail {
   destLng: number;
   departureStart: string;
   departureEnd: string;
+  lockedFarePolicyJson: string | null;
+  deviationAlertActive: boolean;
   startedAt: string | null;
   completedAt: string | null;
   createdAt: string;
@@ -183,6 +203,7 @@ export interface PingReceipt {
   accepted: boolean;
   highQuality: boolean;
   withinPickupGeofence: boolean;
+  routeDeviationAlertActive: boolean;
   freshness: string;
   expiresAt: string;
 }
@@ -216,6 +237,47 @@ export interface SafetyCheckin {
   promptedAt: string;
   responseAt: string | null;
   outcome: "PENDING" | "SAFE_CONFIRMED" | "ESCALATED" | "CANCELLED";
+  escalationSmsSentAt: string | null;
+}
+
+export interface ContactVerificationDispatch {
+  contactId: string;
+  provider: string;
+  dispatchStatus: string;
+  expiresAt: string;
+}
+
+export interface SmsTripPass {
+  id: string;
+  groupId: string;
+  senderStudentId: string;
+  safetyContactId: string | null;
+  recipientName: string;
+  recipientPhoneE164: string;
+  passCode: string;
+  messageBody: string;
+  provider: string;
+  providerMessageId: string | null;
+  status: "QUEUED" | "SENT" | "DELIVERED" | "FAILED";
+  errorMessage: string | null;
+  sentAt: string | null;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface PresignedUploadIntent {
+  id: string;
+  studentId: string;
+  purpose: "PROFILE_AVATAR" | "VEHICLE_DOC";
+  objectKey: string;
+  contentType: string;
+  provider: string;
+  uploadMethod: string;
+  uploadUrl: string;
+  requiredHeaders: Record<string, string>;
+  status: "ISSUED" | "CONFIRMED" | "EXPIRED";
+  expiresAt: string;
+  createdAt: string;
 }
 
 export interface NotificationItem {
@@ -236,4 +298,52 @@ export interface ReportRecord {
   details: string | null;
   status: string;
   createdAt: string;
+}
+
+export interface TimetableEntry {
+  id: string;
+  studentId: string;
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  timezone: string;
+  campusLabel: string;
+  campusLat: number | null;
+  campusLng: number | null;
+  classLabel: string | null;
+  createdAt: string;
+}
+
+export interface AutopilotSuggestion {
+  entry: TimetableEntry;
+  date: string;
+  suggestedDepartureStart: string;
+  suggestedDepartureEnd: string;
+  candidateOffers: NearbyOfferCandidate[];
+}
+
+export interface RescueOutcome {
+  requiresGroupChangeConfirmation: boolean;
+  newRequest: RideRequest | null;
+  candidateOffers: NearbyOfferCandidate[];
+}
+
+export interface DemandBucket {
+  cellLat: number;
+  cellLng: number;
+  hourBucket: string;
+  requestCount: number;
+}
+
+export interface DemandHeatmapResponse {
+  minBucketThreshold: number;
+  buckets: DemandBucket[];
+}
+
+export interface GreenScoreEstimate {
+  completedSharedTrips: number;
+  sharedKilometersEstimate: number;
+  estimatedFuelSavedLiters: number;
+  isEstimate: boolean;
+  methodologyNote: string;
 }

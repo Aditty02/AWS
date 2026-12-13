@@ -1,0 +1,18 @@
+[Unit]
+Description=Routiq Next.js Web PWA
+After=network.target routiq-api.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/routiq/routiq-blueprint/apps/web
+EnvironmentFile=/etc/routiq/routiq.env
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/npm run start
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

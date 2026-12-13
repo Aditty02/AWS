@@ -74,8 +74,12 @@ public class RideGroupService {
         StudentRecord student = studentAccountService.requireActiveStudent(principal);
         RideGroupDetail detail = groupRepository.findDetailById(groupId)
             .orElseThrow(() -> new DomainException("GROUP_NOT_FOUND", "Ride group not found", HttpStatus.NOT_FOUND));
-        boolean isMember = detail.members().stream().anyMatch(m -> m.studentId().equals(student.id()));
-        if (!isMember) {
+        boolean isActiveMember = detail.members().stream()
+            .anyMatch(m -> m.studentId().equals(student.id())
+                && !"CANCELLED".equals(m.memberStatus())
+                && !"REJECTED".equals(m.memberStatus())
+                && !"NO_SHOW".equals(m.memberStatus()));
+        if (!isActiveMember) {
             throw new DomainException("NOT_GROUP_MEMBER", "Not authorized to access this ride group", HttpStatus.FORBIDDEN);
         }
         return detail;

@@ -56,7 +56,8 @@ public class RideRequestController {
                 request.windowStart(),
                 request.windowEnd(),
                 request.seatsNeeded(),
-                request.maxWalkMeters()
+                request.maxWalkMeters(),
+                request.preferredWheelerCount()
             )
         );
     }
@@ -87,7 +88,8 @@ public class RideRequestController {
         @NotNull Instant windowStart,
         @NotNull Instant windowEnd,
         @Min(1) @Max(4) int seatsNeeded,
-        @Min(0) @Max(5000) int maxWalkMeters
+        @Min(0) @Max(5000) int maxWalkMeters,
+        @Min(2) @Max(8) Integer preferredWheelerCount
     ) {
     }
 }

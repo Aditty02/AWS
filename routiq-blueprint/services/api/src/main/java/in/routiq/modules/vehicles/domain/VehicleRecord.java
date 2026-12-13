@@ -10,6 +10,7 @@ public record VehicleRecord(
     UUID id,
     UUID ownerStudentId,
     String vehicleType,
+    int wheelerCount,
     String makeModel,
     String color,
     String registrationLast4,

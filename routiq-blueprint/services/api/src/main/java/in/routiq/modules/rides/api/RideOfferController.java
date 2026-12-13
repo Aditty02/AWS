@@ -88,7 +88,8 @@ public class RideOfferController {
         @RequestParam Instant windowStart,
         @RequestParam Instant windowEnd,
         @RequestParam(defaultValue = "3000") double radiusMeters,
-        @RequestParam(defaultValue = "1") int seatsNeeded
+        @RequestParam(defaultValue = "1") int seatsNeeded,
+        @RequestParam(required = false) Integer preferredWheelerCount
     ) {
         return rideService.findNearbyOffers(
             principal,
@@ -99,7 +100,8 @@ public class RideOfferController {
             windowStart,
             windowEnd,
             radiusMeters,
-            seatsNeeded
+            seatsNeeded,
+            preferredWheelerCount
         );
     }
 

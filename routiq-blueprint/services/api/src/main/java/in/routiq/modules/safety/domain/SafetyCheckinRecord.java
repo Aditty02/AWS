@@ -12,6 +12,7 @@ public record SafetyCheckinRecord(
     UUID studentId,
     Instant promptedAt,
     Instant responseAt,
-    String outcome
+    String outcome,
+    Instant escalationSmsSentAt
 ) {
 }

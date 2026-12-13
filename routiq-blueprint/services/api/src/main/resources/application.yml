@@ -23,8 +23,13 @@ spring:
       fail-on-unknown-properties: true
 
 server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${PORT:8080}
   shutdown: graceful
+  compression:
+    enabled: true
+    min-response-size: 1024
+    mime-types: application/json,application/geo+json,text/plain,text/css,application/javascript
 
 management:
   endpoints:
@@ -58,3 +63,28 @@ routiq:
     timeout-ms: 4000
   cors:
     allowed-origins: ${ROUTIQ_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  analytics:
+    heatmap-min-bucket-count: ${ROUTIQ_HEATMAP_MIN_BUCKET_COUNT}
+    cost-share-per-km-inr: ${ROUTIQ_COST_SHARE_PER_KM_INR}
+    fuel-saved-liters-per-km-assumption: ${ROUTIQ_FUEL_SAVED_L_PER_KM}
+    route-deviation-corridor-meters: ${ROUTIQ_ROUTE_DEVIATION_CORRIDOR_M}
+    route-deviation-consecutive-samples: ${ROUTIQ_ROUTE_DEVIATION_CONSECUTIVE}
+  integrations:
+    sms:
+      provider: ${ROUTIQ_SMS_PROVIDER:local}
+      otp-hmac-secret: ${ROUTIQ_SMS_OTP_HMAC_SECRET:routiq-local-dev-otp-hmac-key}
+      max-passes-per-group: ${ROUTIQ_SMS_MAX_PASSES_PER_GROUP:3}
+      escalation-delay-minutes: ${ROUTIQ_SAFE_ARRIVAL_ESCALATION_MIN:15}
+      region: ${AWS_REGION:ap-south-1}
+      sns-sender-id: ${AWS_SNS_SENDER_ID:ROUTIQ}
+      lambda-function-name: ${AWS_LAMBDA_SMS_FUNCTION:}
+    storage:
+      provider: ${ROUTIQ_STORAGE_PROVIDER:local}
+      bucket-name: ${AWS_S3_BUCKET:}
+      region: ${AWS_REGION:ap-south-1}
+      presign-expiry-minutes: ${ROUTIQ_STORAGE_PRESIGN_EXPIRY_MIN:10}
+    cache:
+      provider: ${ROUTIQ_CACHE_PROVIDER:local}
+      heatmap-ttl-seconds: ${ROUTIQ_HEATMAP_CACHE_TTL_SEC:60}
+      region: ${AWS_REGION:ap-south-1}
+      dynamo-table-name: ${AWS_DYNAMODB_CACHE_TABLE:routiq_ephemeral_cache}

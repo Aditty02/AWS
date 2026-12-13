@@ -5,17 +5,28 @@ import { useEffect, useState } from "react";
 import { useAuthToken } from "@/hooks/useAuthToken";
 import {
   addSafetyContact,
+  confirmMediaUpload,
+  confirmSafetyContactVerification,
   fetchMe,
   fetchMyNotifications,
   fetchMyPreferences,
   fetchMyVehicles,
   fetchSafetyContacts,
   markNotificationRead,
+  presignMediaUpload,
   registerVehicle,
+  requestSafetyContactVerification,
   updateMyPreferences,
   updateMyProfile,
 } from "@/lib/api/client";
-import type { GroupPreference, NotificationItem, SafetyContact, StudentMe, Vehicle } from "@/types/api";
+import type {
+  GroupPreference,
+  NotificationItem,
+  SafetyContact,
+  StudentMe,
+  Vehicle,
+  VehicleType,
+} from "@/types/api";
 
 export function ProfileView() {
   const { ready, token } = useAuthToken();
@@ -23,11 +34,13 @@ export function ProfileView() {
   const [me, setMe] = useState<StudentMe | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [groupPref, setGroupPref] = useState<GroupPreference>("MIXED");
+  const [preferredWheeler, setPreferredWheeler] = useState<string>("");
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [contacts, setContacts] = useState<SafetyContact[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
-  const [vehicleType, setVehicleType] = useState<"CAR" | "TWO_WHEELER">("CAR");
+  const [vehicleType, setVehicleType] = useState<VehicleType>("FOUR_WHEELER");
+  const [customWheelers, setCustomWheelers] = useState(4);
   const [makeModel, setMakeModel] = useState("");
   const [color, setColor] = useState("");
   const [regLast4, setRegLast4] = useState("");
@@ -36,6 +49,8 @@ export function ProfileView() {
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [smsConsent, setSmsConsent] = useState(true);
+  const [otpCodes, setOtpCodes] = useState<Record<string, string>>({});
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +70,7 @@ export function ProfileView() {
         setMe(meRes);
         setDisplayName(meRes.displayName);
         setGroupPref(prefRes.groupPreference);
+        setPreferredWheeler(prefRes.preferredWheelerCount ? String(prefRes.preferredWheelerCount) : "");
         setVehicles(vehiclesRes);
         setContacts(contactRes);
         setNotifications(notifRes);
@@ -71,7 +87,7 @@ export function ProfileView() {
   if (!token) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700">
-        <p>Sign in with your university email to view and manage your student profile, vehicles, and safety contacts.</p>
+        <p>Sign in with your @kiit.ac.in email to view and manage your student profile, vehicles, and safety contacts.</p>
         <Link href="/sign-in" className="mt-3 inline-block font-semibold text-sky-700 hover:underline">
           Go to sign-in
         </Link>
@@ -86,7 +102,10 @@ export function ProfileView() {
     setStatusMessage(null);
     try {
       const updated = await updateMyProfile(token, { displayName: displayName.trim() });
-      await updateMyPreferences(token, { groupPreference: groupPref });
+      await updateMyPreferences(token, {
+        groupPreference: groupPref,
+        preferredWheelerCount: preferredWheeler ? Number(preferredWheeler) : null,
+      });
       setMe(updated);
       setStatusMessage("Profile and private matching preferences saved.");
     } catch (err: unknown) {
@@ -99,19 +118,30 @@ export function ProfileView() {
     if (!token) return;
     setError(null);
     setStatusMessage(null);
+    const maxSeats = vehicleType === "TWO_WHEELER" ? 1 : vehicleType === "THREE_WHEELER" ? 3 : seatCapacity;
+    const wheelers =
+      vehicleType === "TWO_WHEELER"
+        ? 2
+        : vehicleType === "THREE_WHEELER"
+          ? 3
+          : vehicleType === "FOUR_WHEELER" || vehicleType === "CAR"
+            ? 4
+            : customWheelers;
+
     try {
       const created = await registerVehicle(token, {
         vehicleType,
+        wheelerCount: wheelers,
         makeModel: makeModel.trim() || undefined,
         color: color.trim(),
         registrationLast4: regLast4.trim() || undefined,
-        seatCapacity: vehicleType === "TWO_WHEELER" ? 1 : seatCapacity,
+        seatCapacity: Math.min(seatCapacity, maxSeats),
       });
       setVehicles((prev) => [created, ...prev]);
       setMakeModel("");
       setColor("");
       setRegLast4("");
-      setStatusMessage("Vehicle added (status: UNVERIFIED).");
+      setStatusMessage(`${created.wheelerCount}-wheeler added (status: UNVERIFIED).`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Could not register vehicle.");
     }
@@ -134,6 +164,67 @@ export function ProfileView() {
       setStatusMessage("Emergency contact saved.");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Could not add safety contact.");
+    }
+  }
+
+  async function handleRequestOtp(contactId: string) {
+    if (!token) return;
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const res = await requestSafetyContactVerification(token, contactId);
+      setStatusMessage(
+        `Verification code dispatched (${res.dispatchStatus} via ${res.provider}). Ask your contact to share the 6-digit code.`
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not send verification code.");
+    }
+  }
+
+  async function handleConfirmOtp(contactId: string) {
+    if (!token) return;
+    const code = (otpCodes[contactId] ?? "").trim();
+    if (!/^\d{6}$/.test(code)) {
+      setError("Enter the 6-digit numeric verification code.");
+      return;
+    }
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const verified = await confirmSafetyContactVerification(token, contactId, code);
+      setContacts((prev) => prev.map((c) => (c.id === verified.id ? verified : c)));
+      setOtpCodes((prev) => ({ ...prev, [contactId]: "" }));
+      setStatusMessage(`${verified.contactName} verified for SMS trip passes and safe-arrival escalation.`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Verification code did not match.");
+    }
+  }
+
+  async function handleAvatarUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file || !token) return;
+    setUploadingAvatar(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const intent = await presignMediaUpload(token, "PROFILE_AVATAR", file.type || "image/jpeg");
+      if (intent.provider === "aws-s3") {
+        const putRes = await fetch(intent.uploadUrl, {
+          method: intent.uploadMethod,
+          headers: intent.requiredHeaders,
+          body: file,
+        });
+        if (!putRes.ok) {
+          throw new Error(`S3 upload returned HTTP ${putRes.status}`);
+        }
+      }
+      await confirmMediaUpload(token, intent.id);
+      setMe((prev) => (prev ? { ...prev, avatarRef: intent.objectKey } : prev));
+      setStatusMessage(`Profile avatar stored via ${intent.provider} (${intent.objectKey}).`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not upload profile photo.");
+    } finally {
+      setUploadingAvatar(false);
     }
   }
 
@@ -178,6 +269,23 @@ export function ProfileView() {
               </select>
             </div>
 
+            <div>
+              <label htmlFor="profile-wheeler" className="block text-sm font-medium text-slate-700">
+                Preferred ride vehicle (when riding)
+              </label>
+              <select
+                id="profile-wheeler"
+                value={preferredWheeler}
+                onChange={(e) => setPreferredWheeler(e.target.value)}
+                className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base"
+              >
+                <option value="">Any wheeler (2, 3, or 4)</option>
+                <option value="2">2-wheeler only</option>
+                <option value="3">3-wheeler only</option>
+                <option value="4">4-wheeler only</option>
+              </select>
+            </div>
+
             <button
               type="submit"
               className="min-h-11 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white"
@@ -185,6 +293,23 @@ export function ProfileView() {
               Save profile & preferences
             </button>
           </form>
+
+          <div className="mt-4 border-t border-slate-200 pt-3">
+            <label htmlFor="avatar-file" className="block text-xs font-medium text-slate-700">
+              Profile photo (signed S3 / local upload)
+            </label>
+            <input
+              id="avatar-file"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={uploadingAvatar}
+              onChange={(e) => void handleAvatarUpload(e)}
+              className="mt-1.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white"
+            />
+            {me.avatarRef ? (
+              <p className="mt-1 truncate text-[11px] text-slate-500">Stored key: {me.avatarRef}</p>
+            ) : null}
+          </div>
         </section>
       ) : null}
 
@@ -198,7 +323,7 @@ export function ProfileView() {
               <li key={v.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-slate-900">
-                    {v.makeModel || v.vehicleType} · {v.color}
+                    {v.makeModel || v.vehicleType} ({v.wheelerCount}-wheeler) · {v.color}
                   </span>
                   <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-800">
                     {v.verificationStatus}
@@ -218,27 +343,35 @@ export function ProfileView() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="v-type" className="block text-xs font-medium text-slate-700">
-                Type
+                Wheeler type
               </label>
               <select
                 id="v-type"
                 value={vehicleType}
-                onChange={(e) => setVehicleType(e.target.value as "CAR" | "TWO_WHEELER")}
+                onChange={(e) => {
+                  const next = e.target.value as VehicleType;
+                  setVehicleType(next);
+                  if (next === "TWO_WHEELER") setSeatCapacity(1);
+                  else if (next === "THREE_WHEELER") setSeatCapacity(2);
+                  else setSeatCapacity(3);
+                }}
                 className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
               >
-                <option value="CAR">Car</option>
-                <option value="TWO_WHEELER">Two-wheeler</option>
+                <option value="TWO_WHEELER">2-wheeler</option>
+                <option value="THREE_WHEELER">3-wheeler</option>
+                <option value="FOUR_WHEELER">4-wheeler</option>
+                <option value="OTHER">Other (custom wheelers)</option>
               </select>
             </div>
             <div>
               <label htmlFor="v-seats" className="block text-xs font-medium text-slate-700">
-                Seats
+                Passenger seats
               </label>
               <input
                 id="v-seats"
                 type="number"
                 min={1}
-                max={vehicleType === "TWO_WHEELER" ? 1 : 8}
+                max={vehicleType === "TWO_WHEELER" ? 1 : vehicleType === "THREE_WHEELER" ? 3 : 8}
                 value={vehicleType === "TWO_WHEELER" ? 1 : seatCapacity}
                 onChange={(e) => setSeatCapacity(Number(e.target.value))}
                 disabled={vehicleType === "TWO_WHEELER"}
@@ -246,6 +379,23 @@ export function ProfileView() {
               />
             </div>
           </div>
+
+          {vehicleType === "OTHER" ? (
+            <div>
+              <label htmlFor="v-wheelers" className="block text-xs font-medium text-slate-700">
+                Number of wheels (2–8)
+              </label>
+              <input
+                id="v-wheelers"
+                type="number"
+                min={2}
+                max={8}
+                value={customWheelers}
+                onChange={(e) => setCustomWheelers(Number(e.target.value))}
+                className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -283,7 +433,7 @@ export function ProfileView() {
               id="v-model"
               value={makeModel}
               onChange={(e) => setMakeModel(e.target.value)}
-              placeholder="Swift / i20"
+              placeholder="Activa / Auto / Swift"
               className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
@@ -303,11 +453,53 @@ export function ProfileView() {
           Private to you and authorized safe-arrival workflows only.
         </p>
         {contacts.length > 0 ? (
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-3 space-y-2.5">
             {contacts.map((c) => (
-              <li key={c.id} className="rounded-xl bg-slate-50 p-3 text-xs">
-                <p className="font-semibold text-slate-900">{c.contactName}</p>
-                <p className="text-slate-600">{c.contactPhoneE164}</p>
+              <li key={c.id} className="space-y-2 rounded-xl bg-slate-50 p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-slate-900">{c.contactName}</p>
+                    <p className="text-slate-600">{c.contactPhoneE164}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        c.verifiedAt ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {c.verifiedAt ? "Verified" : "Unverified"}
+                    </span>
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                      {c.smsConsentGranted ? "SMS consented" : "No SMS consent"}
+                    </span>
+                  </div>
+                </div>
+                {!c.verifiedAt ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleRequestOtp(c.id)}
+                      className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-800"
+                    >
+                      Send code
+                    </button>
+                    <input
+                      value={otpCodes[c.id] ?? ""}
+                      onChange={(e) => setOtpCodes((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                      placeholder="6-digit code"
+                      maxLength={6}
+                      inputMode="numeric"
+                      className="min-h-10 w-32 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleConfirmOtp(c.id)}
+                      className="min-h-10 rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white"
+                    >
+                      Verify
+                    </button>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>

@@ -23,7 +23,7 @@ public class VehicleRepository {
     public List<VehicleRecord> findActiveByOwner(UUID ownerStudentId) {
         return jdbc.query(
             """
-            SELECT id, owner_student_id, vehicle_type, make_model, color, registration_last4,
+            SELECT id, owner_student_id, vehicle_type, wheeler_count, make_model, color, registration_last4,
                    verification_status, seat_capacity, active, created_at
             FROM vehicles
             WHERE owner_student_id = :ownerId AND active = TRUE
@@ -37,7 +37,7 @@ public class VehicleRepository {
     public Optional<VehicleRecord> findByIdAndOwner(UUID vehicleId, UUID ownerStudentId) {
         var rows = jdbc.query(
             """
-            SELECT id, owner_student_id, vehicle_type, make_model, color, registration_last4,
+            SELECT id, owner_student_id, vehicle_type, wheeler_count, make_model, color, registration_last4,
                    verification_status, seat_capacity, active, created_at
             FROM vehicles
             WHERE id = :id AND owner_student_id = :ownerId AND active = TRUE
@@ -53,6 +53,7 @@ public class VehicleRepository {
     public VehicleRecord create(
         UUID ownerStudentId,
         String vehicleType,
+        int wheelerCount,
         String makeModel,
         String color,
         String registrationLast4,
@@ -61,15 +62,17 @@ public class VehicleRepository {
         return jdbc.queryForObject(
             """
             INSERT INTO vehicles (
-                owner_student_id, vehicle_type, make_model, color, registration_last4, verification_status, seat_capacity, active
+                owner_student_id, vehicle_type, wheeler_count, make_model, color,
+                registration_last4, verification_status, seat_capacity, active
             )
-            VALUES (:ownerId, :vehicleType, :makeModel, :color, :regLast4, 'UNVERIFIED', :seatCapacity, TRUE)
-            RETURNING id, owner_student_id, vehicle_type, make_model, color, registration_last4,
+            VALUES (:ownerId, :vehicleType, :wheelerCount, :makeModel, :color, :regLast4, 'UNVERIFIED', :seatCapacity, TRUE)
+            RETURNING id, owner_student_id, vehicle_type, wheeler_count, make_model, color, registration_last4,
                       verification_status, seat_capacity, active, created_at
             """,
             new MapSqlParameterSource()
                 .addValue("ownerId", ownerStudentId)
                 .addValue("vehicleType", vehicleType)
+                .addValue("wheelerCount", wheelerCount)
                 .addValue("makeModel", makeModel)
                 .addValue("color", color)
                 .addValue("regLast4", registrationLast4)
@@ -83,6 +86,7 @@ public class VehicleRepository {
             UUID.fromString(rs.getString("id")),
             UUID.fromString(rs.getString("owner_student_id")),
             rs.getString("vehicle_type"),
+            rs.getInt("wheeler_count"),
             rs.getString("make_model"),
             rs.getString("color"),
             rs.getString("registration_last4"),

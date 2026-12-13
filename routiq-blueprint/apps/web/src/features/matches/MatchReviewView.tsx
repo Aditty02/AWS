@@ -146,6 +146,15 @@ export function MatchReviewView({ proposalId }: { proposalId: string }) {
             </div>
           </div>
 
+          {proposal.estimatedCostCapInr ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
+              <p className="font-semibold">Fare lock cap: max ₹{proposal.estimatedCostCapInr} per student</p>
+              <p className="mt-0.5 text-emerald-900">
+                Transparent cost-sharing estimate cap before confirmation; not a commercial taxi fare. Locked cap requires re-acceptance if increased.
+              </p>
+            </div>
+          ) : null}
+
           {proposal.confirmedGroupId ? (
             <Link
               href={`/groups/${proposal.confirmedGroupId}`}

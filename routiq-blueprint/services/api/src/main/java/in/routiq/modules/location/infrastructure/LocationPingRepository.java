@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * PostgreSQL + PostGIS repository for ephemeral active-trip location pings and geofence checks.
+ * PostgreSQL + PostGIS repository for ephemeral active-trip location pings, geofences, and route deviation state.
  */
 @Repository
 public class LocationPingRepository {
@@ -108,6 +108,66 @@ public class LocationPingRepository {
         return Boolean.TRUE.equals(inside);
     }
 
+    public Optional<GroupDeviationState> findDeviationState(UUID groupId, double latitude, double longitude) {
+        var rows = jdbc.query(
+            """
+            SELECT rg.off_route_consecutive_count,
+                   rg.deviation_alert_active,
+                   CASE
+                       WHEN rs.route_geom IS NOT NULL THEN
+                           ST_Distance(
+                               rs.route_geom::geography,
+                               ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography
+                           )
+                       ELSE NULL
+                   END AS distance_from_route_m
+            FROM ride_groups rg
+            LEFT JOIN route_snapshots rs ON rs.id = rg.route_snapshot_id
+            WHERE rg.id = :groupId
+            """,
+            new MapSqlParameterSource()
+                .addValue("groupId", groupId)
+                .addValue("lat", latitude)
+                .addValue("lng", longitude),
+            (rs, rowNum) -> new GroupDeviationState(
+                rs.getInt("off_route_consecutive_count"),
+                rs.getBoolean("deviation_alert_active"),
+                rs.getObject("distance_from_route_m", Double.class)
+            )
+        );
+        return rows.stream().findFirst();
+    }
+
+    public void updateDeviationState(UUID groupId, int consecutiveCount, boolean alertActive) {
+        jdbc.update(
+            """
+            UPDATE ride_groups
+            SET off_route_consecutive_count = :count,
+                deviation_alert_active = :active,
+                updated_at = now()
+            WHERE id = :groupId
+            """,
+            new MapSqlParameterSource()
+                .addValue("groupId", groupId)
+                .addValue("count", consecutiveCount)
+                .addValue("active", alertActive)
+        );
+    }
+
+    public void dismissDeviationAlert(UUID groupId) {
+        jdbc.update(
+            """
+            UPDATE ride_groups
+            SET off_route_consecutive_count = 0,
+                deviation_alert_active = FALSE,
+                deviation_dismissed_at = now(),
+                updated_at = now()
+            WHERE id = :groupId
+            """,
+            new MapSqlParameterSource("groupId", groupId)
+        );
+    }
+
     public List<MemberLatestPingRow> findLatestByGroup(UUID groupId) {
         return jdbc.query(
             """
@@ -142,6 +202,16 @@ public class LocationPingRepository {
                 rs.getTimestamp("recorded_at") != null ? rs.getTimestamp("recorded_at").toInstant() : null
             )
         );
+    }
+
+    /**
+     * Current group deviation streak and PostGIS distance from stored planned route geometry.
+     */
+    public record GroupDeviationState(
+        int consecutiveOffRouteCount,
+        boolean alertActive,
+        Double distanceFromRouteMeters
+    ) {
     }
 
     /**

@@ -45,7 +45,10 @@ class HealthAndSecurityTest {
             .andExpect(jsonPath("$.status").value("UP"))
             .andExpect(jsonPath("$.service").value("routiq-api"))
             .andExpect(jsonPath("$.config.firebaseAuthEnabled").value(false))
-            .andExpect(jsonPath("$.config.locationRetentionHours").value(24));
+            .andExpect(jsonPath("$.config.locationRetentionHours").value(24))
+            .andExpect(jsonPath("$.config.smsProvider").value("local"))
+            .andExpect(jsonPath("$.config.storageProvider").value("local"))
+            .andExpect(jsonPath("$.config.cacheProvider").value("local"));
     }
 
     @Test

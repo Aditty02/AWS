@@ -1,0 +1,16 @@
+[Unit]
+Description=Routiq Spring Boot API
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/routiq/routiq-blueprint/services/api
+EnvironmentFile=/etc/routiq/routiq.env
+ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/routiq/api.jar
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

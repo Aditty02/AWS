@@ -39,6 +39,18 @@ class MatchingConstraintEvaluatorTest {
 
         assertThat(MatchingConstraintEvaluator.evaluate(baseInput("MIXED", "MIXED", 300, 900, false))
             .rejectionReasonCode()).contains("DETOUR_LIMIT_EXCEEDED");
+
+        assertThat(MatchingConstraintEvaluator.evaluate(new MatchingConstraintEvaluator.CandidateInput(
+            "driver-1", "rider-1", false, "PUBLISHED", "ACTIVE", 2, 1,
+            base, base.plus(20, ChronoUnit.MINUTES), base.plus(5, ChronoUnit.MINUTES), base.plus(25, ChronoUnit.MINUTES),
+            "MIXED", "MIXED", 300, 600, 180, 600, 2, 3
+        )).rejectionReasonCode()).contains("WHEELER_MISMATCH");
+
+        assertThat(MatchingConstraintEvaluator.evaluate(new MatchingConstraintEvaluator.CandidateInput(
+            "driver-1", "rider-1", false, "PUBLISHED", "ACTIVE", 2, 1,
+            base, base.plus(20, ChronoUnit.MINUTES), base.plus(5, ChronoUnit.MINUTES), base.plus(25, ChronoUnit.MINUTES),
+            "MIXED", "MIXED", 300, 600, 180, 600, 3, 3
+        )).compatible()).isTrue();
     }
 
     private MatchingConstraintEvaluator.CandidateInput baseInput(

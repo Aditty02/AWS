@@ -20,6 +20,8 @@ public record RideGroupDetail(
     double destLng,
     Instant departureStart,
     Instant departureEnd,
+    String lockedFarePolicyJson,
+    boolean deviationAlertActive,
     Instant startedAt,
     Instant completedAt,
     Instant createdAt,

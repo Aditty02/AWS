@@ -96,6 +96,7 @@ public class StudentAccountService {
         AuthenticatedStudent principal,
         String genderOptional,
         String groupPreference,
+        Integer preferredWheelerCount,
         String privacyFlagsJson
     ) {
         StudentRecord student = requireActiveStudent(principal);
@@ -103,8 +104,11 @@ public class StudentAccountService {
         if (!ALLOWED_GROUP_PREFERENCES.contains(normalizedPref)) {
             throw new DomainException("VALIDATION_FAILED", "Unsupported group preference", HttpStatus.BAD_REQUEST);
         }
+        if (preferredWheelerCount != null && (preferredWheelerCount < 2 || preferredWheelerCount > 8)) {
+            throw new DomainException("VALIDATION_FAILED", "preferredWheelerCount must be between 2 and 8", HttpStatus.BAD_REQUEST);
+        }
         String cleanGender = (genderOptional == null || genderOptional.isBlank()) ? null : genderOptional.trim();
-        studentRepository.updatePreferences(student.id(), cleanGender, normalizedPref, privacyFlagsJson);
+        studentRepository.updatePreferences(student.id(), cleanGender, normalizedPref, preferredWheelerCount, privacyFlagsJson);
         return studentRepository.findProfile(student.id());
     }
 

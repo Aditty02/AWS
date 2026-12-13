@@ -133,12 +133,41 @@ public class RideService {
         double radiusMeters,
         int seatsNeeded
     ) {
+        return findNearbyOffers(
+            principal,
+            originLat,
+            originLng,
+            destLat,
+            destLng,
+            windowStart,
+            windowEnd,
+            radiusMeters,
+            seatsNeeded,
+            null
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<NearbyOfferCandidate> findNearbyOffers(
+        AuthenticatedStudent principal,
+        double originLat,
+        double originLng,
+        double destLat,
+        double destLng,
+        Instant windowStart,
+        Instant windowEnd,
+        double radiusMeters,
+        int seatsNeeded,
+        Integer preferredWheelerCount
+    ) {
         StudentRecord student = studentAccountService.requireActiveStudent(principal);
         validateCoordinates(originLat, originLng);
         validateCoordinates(destLat, destLng);
         if (!windowEnd.isAfter(windowStart)) {
             throw new DomainException("VALIDATION_FAILED", "windowEnd must be after windowStart", HttpStatus.BAD_REQUEST);
         }
+        validateWheelerCount(preferredWheelerCount);
+
         double clampedRadius = Math.min(Math.max(radiusMeters, 100.0), 25000.0);
         int clampedSeats = Math.min(Math.max(seatsNeeded, 1), 8);
 
@@ -151,6 +180,7 @@ public class RideService {
             windowEnd,
             clampedRadius,
             clampedSeats,
+            preferredWheelerCount,
             student.id()
         );
     }
@@ -161,7 +191,8 @@ public class RideService {
         String idempotencyKey,
         CreateRequestCommand cmd
     ) {
-        StudentRecord rider = studentAccountService.requireActiveStudent(principal);
+        var me = studentAccountService.getMe(principal);
+        StudentRecord rider = me.student();
         var existing = idempotencyService.findExisting(
             rider.id(), "CREATE_RIDE_REQUEST", idempotencyKey, RideRequestRecord.class
         );
@@ -172,6 +203,11 @@ public class RideService {
         validateCoordinates(cmd.originLat(), cmd.originLng());
         validateCoordinates(cmd.destLat(), cmd.destLng());
         validateWindow(cmd.windowStart(), cmd.windowEnd());
+
+        Integer effectiveWheeler = cmd.preferredWheelerCount() != null
+            ? cmd.preferredWheelerCount()
+            : me.profile().preferredWheelerCount();
+        validateWheelerCount(effectiveWheeler);
 
         RideRequestRecord created = rideRepository.createActiveRequest(
             rider.id(),
@@ -184,7 +220,8 @@ public class RideService {
             cmd.windowStart(),
             cmd.windowEnd(),
             cmd.seatsNeeded(),
-            cmd.maxWalkMeters()
+            cmd.maxWalkMeters(),
+            effectiveWheeler
         );
 
         rideRepository.appendRideEvent(created.id(), "REQUEST_CREATED", "{}", rider.id());
@@ -226,6 +263,12 @@ public class RideService {
         }
     }
 
+    private void validateWheelerCount(Integer preferredWheelerCount) {
+        if (preferredWheelerCount != null && (preferredWheelerCount < 2 || preferredWheelerCount > 8)) {
+            throw new DomainException("VALIDATION_FAILED", "preferredWheelerCount must be between 2 and 8", HttpStatus.BAD_REQUEST);
+        }
+    }
+
     /**
      * Command for creating and publishing a ride offer.
      */
@@ -258,7 +301,22 @@ public class RideService {
         Instant windowStart,
         Instant windowEnd,
         int seatsNeeded,
-        int maxWalkMeters
+        int maxWalkMeters,
+        Integer preferredWheelerCount
     ) {
+        public CreateRequestCommand(
+            double originLat,
+            double originLng,
+            double destLat,
+            double destLng,
+            String originLabel,
+            String destinationLabel,
+            Instant windowStart,
+            Instant windowEnd,
+            int seatsNeeded,
+            int maxWalkMeters
+        ) {
+            this(originLat, originLng, destLat, destLng, originLabel, destinationLabel, windowStart, windowEnd, seatsNeeded, maxWalkMeters, null);
+        }
     }
 }

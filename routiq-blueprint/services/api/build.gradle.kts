@@ -26,8 +26,10 @@ repositories {
 }
 
 val firebaseAdminVersion = "9.12.0"
+val awsSdkVersion = "2.30.38"
 
 dependencies {
+	implementation(platform("software.amazon.awssdk:bom:$awsSdkVersion"))
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
@@ -37,6 +39,10 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-websocket")
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("com.google.firebase:firebase-admin:$firebaseAdminVersion")
+	implementation("software.amazon.awssdk:sns")
+	implementation("software.amazon.awssdk:lambda")
+	implementation("software.amazon.awssdk:s3")
+	implementation("software.amazon.awssdk:dynamodb")
 
 	runtimeOnly("org.postgresql:postgresql")
 

@@ -4,6 +4,8 @@ import in.routiq.modules.auth.domain.AuthenticatedStudent;
 import in.routiq.modules.students.application.StudentAccountService;
 import in.routiq.modules.students.domain.StudentProfileRecord;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
@@ -63,6 +65,7 @@ public class MeController {
                 principal,
                 request.genderOptional(),
                 request.groupPreference(),
+                request.preferredWheelerCount(),
                 request.privacyFlagsJson()
             )
         );
@@ -84,6 +87,7 @@ public class MeController {
     public record UpdatePreferencesRequest(
         @Size(max = 32) String genderOptional,
         @Size(max = 32) String groupPreference,
+        @Min(2) @Max(8) Integer preferredWheelerCount,
         @Size(max = 2000) String privacyFlagsJson
     ) {
     }
@@ -100,7 +104,8 @@ public class MeController {
         Instant termsAcceptedAt,
         String displayName,
         String avatarRef,
-        String groupPreference
+        String groupPreference,
+        Integer preferredWheelerCount
     ) {
         static MeResponse from(StudentAccountService.StudentMeView view) {
             return new MeResponse(
@@ -112,7 +117,8 @@ public class MeController {
                 view.student().termsAcceptedAt(),
                 view.profile().displayName(),
                 view.profile().avatarRef(),
-                view.profile().groupPreference()
+                view.profile().groupPreference(),
+                view.profile().preferredWheelerCount()
             );
         }
     }
@@ -123,12 +129,14 @@ public class MeController {
     public record PreferencesResponse(
         String genderOptional,
         String groupPreference,
+        Integer preferredWheelerCount,
         String privacyFlagsJson
     ) {
         static PreferencesResponse from(StudentProfileRecord profile) {
             return new PreferencesResponse(
                 profile.genderOptional(),
                 profile.groupPreference(),
+                profile.preferredWheelerCount(),
                 profile.privacyFlagsJson()
             );
         }

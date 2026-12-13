@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { RouteMap } from "@/components/RouteMap";
+import { SmsTripPassCard } from "@/components/SmsTripPassCard";
 import { useAuthToken } from "@/hooks/useAuthToken";
 import { useGroupRealtime } from "@/hooks/useGroupRealtime";
 import {
@@ -162,6 +163,11 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
             <h2 className="mt-2 text-lg font-bold text-slate-900">
               {group.originLabel} → {group.destinationLabel}
             </h2>
+            {group.lockedFarePolicyJson ? (
+              <p className="mt-1 text-xs text-emerald-800">
+                Locked cost-sharing policy active ({group.lockedFarePolicyJson})
+              </p>
+            ) : null}
           </div>
 
           <RouteMap
@@ -234,6 +240,8 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
               </button>
             ) : null}
           </div>
+
+          {token ? <SmsTripPassCard token={token} groupId={group.id} groupStatus={group.status} /> : null}
 
           {reportTargetId ? (
             <form onSubmit={handleReportSubmit} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">

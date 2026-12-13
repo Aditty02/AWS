@@ -50,6 +50,7 @@ public class VehicleController {
             vehicleService.register(
                 principal,
                 request.vehicleType(),
+                request.wheelerCount(),
                 request.makeModel(),
                 request.color(),
                 request.registrationLast4(),
@@ -63,6 +64,7 @@ public class VehicleController {
      */
     public record RegisterVehicleRequest(
         @NotBlank String vehicleType,
+        @Min(2) @Max(8) Integer wheelerCount,
         @Size(max = 120) String makeModel,
         @NotBlank @Size(max = 40) String color,
         @Size(max = 16) String registrationLast4,
@@ -76,6 +78,7 @@ public class VehicleController {
     public record VehicleResponse(
         UUID id,
         String vehicleType,
+        int wheelerCount,
         String makeModel,
         String color,
         String registrationLast4,
@@ -87,6 +90,7 @@ public class VehicleController {
             return new VehicleResponse(
                 record.id(),
                 record.vehicleType(),
+                record.wheelerCount(),
                 record.makeModel(),
                 record.color(),
                 record.registrationLast4(),

@@ -114,7 +114,7 @@ export function OfferRideView() {
           >
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.makeModel || v.vehicleType} ({v.color}, max {v.seatCapacity} seats)
+                {v.makeModel || v.vehicleType} ({v.wheelerCount}-wheeler, {v.color}, max {v.seatCapacity} seats)
               </option>
             ))}
           </select>

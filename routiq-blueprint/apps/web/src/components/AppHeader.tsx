@@ -23,6 +23,9 @@ export function AppHeader() {
           <Link href="/rides/offer" className="hover:text-slate-950">
             Offer a ride
           </Link>
+          <Link href="/timetable" className="hover:text-slate-950">
+            Timetable
+          </Link>
           <Link href="/profile" className="hover:text-slate-950">
             Profile
           </Link>

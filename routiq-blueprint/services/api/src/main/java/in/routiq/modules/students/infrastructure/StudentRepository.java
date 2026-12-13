@@ -79,7 +79,8 @@ public class StudentRepository {
     public StudentProfileRecord findProfile(UUID studentId) {
         var rows = jdbc.query(
             """
-            SELECT display_name, avatar_ref, gender_optional, group_preference, privacy_flags::text AS privacy_flags
+            SELECT display_name, avatar_ref, gender_optional, group_preference,
+                   preferred_wheeler_count, privacy_flags::text AS privacy_flags
             FROM student_profiles
             WHERE student_id = :studentId
             """,
@@ -89,10 +90,11 @@ public class StudentRepository {
                 rs.getString("avatar_ref"),
                 rs.getString("gender_optional"),
                 rs.getString("group_preference"),
+                rs.getObject("preferred_wheeler_count", Integer.class),
                 rs.getString("privacy_flags")
             )
         );
-        return rows.stream().findFirst().orElse(new StudentProfileRecord("Student", null, null, "MIXED", "{}"));
+        return rows.stream().findFirst().orElse(new StudentProfileRecord("Student", null, null, "MIXED", null, "{}"));
     }
 
     public void updateProfile(UUID studentId, String displayName, String avatarRef, Instant termsAcceptedAt) {
@@ -125,12 +127,19 @@ public class StudentRepository {
         }
     }
 
-    public void updatePreferences(UUID studentId, String genderOptional, String groupPreference, String privacyFlagsJson) {
+    public void updatePreferences(
+        UUID studentId,
+        String genderOptional,
+        String groupPreference,
+        Integer preferredWheelerCount,
+        String privacyFlagsJson
+    ) {
         jdbc.update(
             """
             UPDATE student_profiles
             SET gender_optional = :genderOptional,
                 group_preference = :groupPreference,
+                preferred_wheeler_count = :wheelerCount,
                 privacy_flags = CAST(:privacyFlags AS jsonb),
                 updated_at = now()
             WHERE student_id = :studentId
@@ -139,6 +148,7 @@ public class StudentRepository {
                 .addValue("studentId", studentId)
                 .addValue("genderOptional", genderOptional)
                 .addValue("groupPreference", groupPreference)
+                .addValue("wheelerCount", preferredWheelerCount)
                 .addValue("privacyFlags", privacyFlagsJson == null || privacyFlagsJson.isBlank() ? "{}" : privacyFlagsJson)
         );
     }

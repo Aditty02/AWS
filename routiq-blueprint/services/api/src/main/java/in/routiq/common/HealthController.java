@@ -33,7 +33,10 @@ public class HealthController {
             new ConfigReadiness(
                 properties.auth().firebase().enabled(),
                 mapboxConfigured,
-                properties.location().retentionHours()
+                properties.location().retentionHours(),
+                properties.integrations().sms().provider(),
+                properties.integrations().storage().provider(),
+                properties.integrations().cache().provider()
             )
         );
     }
@@ -55,7 +58,10 @@ public class HealthController {
     public record ConfigReadiness(
         boolean firebaseAuthEnabled,
         boolean mapboxServerTokenConfigured,
-        int locationRetentionHours
+        int locationRetentionHours,
+        String smsProvider,
+        String storageProvider,
+        String cacheProvider
     ) {
     }
 }

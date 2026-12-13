@@ -20,6 +20,32 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class RideRepository {
 
+    private static final String OFFER_SELECT = """
+        SELECT ro.id,
+               ro.driver_student_id,
+               sp.display_name AS driver_display_name,
+               ro.vehicle_id,
+               v.vehicle_type,
+               v.wheeler_count,
+               ST_Y(ro.origin_geog::geometry) AS origin_lat,
+               ST_X(ro.origin_geog::geometry) AS origin_lng,
+               ST_Y(ro.destination_geog::geometry) AS dest_lat,
+               ST_X(ro.destination_geog::geometry) AS dest_lng,
+               ro.origin_label,
+               ro.destination_label,
+               lower(ro.departure_window) AS departure_start,
+               upper(ro.departure_window) AS departure_end,
+               ro.seats_total,
+               ro.seats_available,
+               ro.max_detour_seconds,
+               ro.group_preference,
+               ro.status,
+               ro.created_at
+        FROM ride_offers ro
+        JOIN student_profiles sp ON sp.student_id = ro.driver_student_id
+        JOIN vehicles v ON v.id = ro.vehicle_id
+        """;
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public RideRepository(NamedParameterJdbcTemplate jdbc) {
@@ -88,29 +114,7 @@ public class RideRepository {
 
     public Optional<RideOfferRecord> findOfferById(UUID offerId) {
         var rows = jdbc.query(
-            """
-            SELECT ro.id,
-                   ro.driver_student_id,
-                   sp.display_name AS driver_display_name,
-                   ro.vehicle_id,
-                   ST_Y(ro.origin_geog::geometry) AS origin_lat,
-                   ST_X(ro.origin_geog::geometry) AS origin_lng,
-                   ST_Y(ro.destination_geog::geometry) AS dest_lat,
-                   ST_X(ro.destination_geog::geometry) AS dest_lng,
-                   ro.origin_label,
-                   ro.destination_label,
-                   lower(ro.departure_window) AS departure_start,
-                   upper(ro.departure_window) AS departure_end,
-                   ro.seats_total,
-                   ro.seats_available,
-                   ro.max_detour_seconds,
-                   ro.group_preference,
-                   ro.status,
-                   ro.created_at
-            FROM ride_offers ro
-            JOIN student_profiles sp ON sp.student_id = ro.driver_student_id
-            WHERE ro.id = :id
-            """,
+            OFFER_SELECT + " WHERE ro.id = :id",
             new MapSqlParameterSource("id", offerId),
             (rs, rowNum) -> mapOffer(rs)
         );
@@ -119,30 +123,10 @@ public class RideRepository {
 
     public List<RideOfferRecord> findOffersByDriver(UUID driverStudentId) {
         return jdbc.query(
-            """
-            SELECT ro.id,
-                   ro.driver_student_id,
-                   sp.display_name AS driver_display_name,
-                   ro.vehicle_id,
-                   ST_Y(ro.origin_geog::geometry) AS origin_lat,
-                   ST_X(ro.origin_geog::geometry) AS origin_lng,
-                   ST_Y(ro.destination_geog::geometry) AS dest_lat,
-                   ST_X(ro.destination_geog::geometry) AS dest_lng,
-                   ro.origin_label,
-                   ro.destination_label,
-                   lower(ro.departure_window) AS departure_start,
-                   upper(ro.departure_window) AS departure_end,
-                   ro.seats_total,
-                   ro.seats_available,
-                   ro.max_detour_seconds,
-                   ro.group_preference,
-                   ro.status,
-                   ro.created_at
-            FROM ride_offers ro
-            JOIN student_profiles sp ON sp.student_id = ro.driver_student_id
-            WHERE ro.driver_student_id = :driverId
-            ORDER BY lower(ro.departure_window) DESC
-            LIMIT 50
+            OFFER_SELECT + """
+             WHERE ro.driver_student_id = :driverId
+             ORDER BY lower(ro.departure_window) DESC
+             LIMIT 50
             """,
             new MapSqlParameterSource("driverId", driverStudentId),
             (rs, rowNum) -> mapOffer(rs)
@@ -158,6 +142,7 @@ public class RideRepository {
         Instant windowEnd,
         double radiusMeters,
         int seatsNeeded,
+        Integer preferredWheelerCount,
         UUID excludeDriverId
     ) {
         var params = new MapSqlParameterSource()
@@ -169,6 +154,7 @@ public class RideRepository {
             .addValue("winEnd", Timestamp.from(windowEnd))
             .addValue("radius", radiusMeters)
             .addValue("seatsNeeded", seatsNeeded)
+            .addValue("wheelerCount", preferredWheelerCount)
             .addValue("excludeDriverId", excludeDriverId);
 
         return jdbc.query(
@@ -177,6 +163,8 @@ public class RideRepository {
                    ro.driver_student_id,
                    sp.display_name AS driver_display_name,
                    ro.vehicle_id,
+                   v.vehicle_type,
+                   v.wheeler_count,
                    ST_Y(ro.origin_geog::geometry) AS origin_lat,
                    ST_X(ro.origin_geog::geometry) AS origin_lng,
                    ST_Y(ro.destination_geog::geometry) AS dest_lat,
@@ -195,9 +183,11 @@ public class RideRepository {
                    ST_Distance(ro.destination_geog, ST_SetSRID(ST_MakePoint(:destLng, :destLat), 4326)::geography) AS dest_prox_m
             FROM ride_offers ro
             JOIN student_profiles sp ON sp.student_id = ro.driver_student_id
+            JOIN vehicles v ON v.id = ro.vehicle_id
             WHERE ro.status = 'PUBLISHED'
               AND ro.seats_available >= :seatsNeeded
               AND ro.driver_student_id <> :excludeDriverId
+              AND (CAST(:wheelerCount AS SMALLINT) IS NULL OR v.wheeler_count = CAST(:wheelerCount AS SMALLINT))
               AND ro.departure_window && tstzrange(:winStart, :winEnd, '[]')
               AND ST_DWithin(ro.origin_geog, ST_SetSRID(ST_MakePoint(:originLng, :originLat), 4326)::geography, :radius)
               AND ST_DWithin(ro.destination_geog, ST_SetSRID(ST_MakePoint(:destLng, :destLat), 4326)::geography, :radius)
@@ -224,7 +214,8 @@ public class RideRepository {
         Instant windowStart,
         Instant windowEnd,
         int seatsNeeded,
-        int maxWalkMeters
+        int maxWalkMeters,
+        Integer preferredWheelerCount
     ) {
         var params = new MapSqlParameterSource()
             .addValue("riderId", riderStudentId)
@@ -237,14 +228,15 @@ public class RideRepository {
             .addValue("winStart", Timestamp.from(windowStart))
             .addValue("winEnd", Timestamp.from(windowEnd))
             .addValue("seatsNeeded", seatsNeeded)
-            .addValue("maxWalk", maxWalkMeters);
+            .addValue("maxWalk", maxWalkMeters)
+            .addValue("wheelerCount", preferredWheelerCount);
 
         return jdbc.queryForObject(
             """
             INSERT INTO ride_requests (
                 rider_student_id, origin_geog, destination_geog,
                 origin_label, destination_label, time_window,
-                seats_needed, max_walk_meters, status
+                seats_needed, max_walk_meters, preferred_wheeler_count, status
             )
             VALUES (
                 :riderId,
@@ -255,6 +247,7 @@ public class RideRepository {
                 tstzrange(:winStart, :winEnd, '[]'),
                 :seatsNeeded,
                 :maxWalk,
+                :wheelerCount,
                 'ACTIVE'
             )
             RETURNING id, rider_student_id,
@@ -265,7 +258,7 @@ public class RideRepository {
                       origin_label, destination_label,
                       lower(time_window) AS win_start,
                       upper(time_window) AS win_end,
-                      seats_needed, max_walk_meters, status, created_at
+                      seats_needed, max_walk_meters, preferred_wheeler_count, status, created_at
             """,
             params,
             (rs, rowNum) -> mapRequest(rs)
@@ -283,7 +276,7 @@ public class RideRepository {
                    origin_label, destination_label,
                    lower(time_window) AS win_start,
                    upper(time_window) AS win_end,
-                   seats_needed, max_walk_meters, status, created_at
+                   seats_needed, max_walk_meters, preferred_wheeler_count, status, created_at
             FROM ride_requests
             WHERE id = :id
             """,
@@ -304,7 +297,7 @@ public class RideRepository {
                    origin_label, destination_label,
                    lower(time_window) AS win_start,
                    upper(time_window) AS win_end,
-                   seats_needed, max_walk_meters, status, created_at
+                   seats_needed, max_walk_meters, preferred_wheeler_count, status, created_at
             FROM ride_requests
             WHERE rider_student_id = :riderId
             ORDER BY lower(time_window) DESC
@@ -335,6 +328,8 @@ public class RideRepository {
             UUID.fromString(rs.getString("driver_student_id")),
             rs.getString("driver_display_name"),
             UUID.fromString(rs.getString("vehicle_id")),
+            rs.getString("vehicle_type"),
+            rs.getInt("wheeler_count"),
             rs.getDouble("origin_lat"),
             rs.getDouble("origin_lng"),
             rs.getDouble("dest_lat"),
@@ -366,6 +361,7 @@ public class RideRepository {
             rs.getTimestamp("win_end").toInstant(),
             rs.getInt("seats_needed"),
             rs.getInt("max_walk_meters"),
+            rs.getObject("preferred_wheeler_count", Integer.class),
             rs.getString("status"),
             rs.getTimestamp("created_at").toInstant()
         );

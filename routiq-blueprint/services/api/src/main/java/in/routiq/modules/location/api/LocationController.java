@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Active-trip foreground location ping and member status endpoints.
+ * Active-trip foreground location ping, route-deviation dismiss, and member status endpoints.
  */
 @RestController
 @RequestMapping("/api/v1/groups/{groupId}")
@@ -52,6 +52,14 @@ public class LocationController {
         @PathVariable UUID groupId
     ) {
         locationService.stopSharing(principal, groupId);
+    }
+
+    @PostMapping("/route-deviation/dismiss")
+    public void dismissRouteDeviation(
+        @AuthenticationPrincipal AuthenticatedStudent principal,
+        @PathVariable UUID groupId
+    ) {
+        locationService.dismissDeviationAlert(principal, groupId);
     }
 
     @GetMapping("/location-latest")

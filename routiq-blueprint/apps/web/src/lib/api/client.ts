@@ -1,24 +1,34 @@
 import { getPublicEnv } from "@/lib/env";
 import type {
+  AutopilotSuggestion,
+  ContactVerificationDispatch,
+  DemandHeatmapResponse,
+  GreenScoreEstimate,
   GroupPreference,
   GroupRouteView,
   HealthResponse,
   MatchProposal,
+  MeetHalfwayCandidate,
   MemberLocationView,
   NearbyOfferCandidate,
   NotificationItem,
   PickupPoint,
   PingReceipt,
+  PresignedUploadIntent,
   ReportRecord,
+  RescueOutcome,
   RideGroupDetail,
   RideOffer,
   RideRequest,
   RouteEstimate,
   SafetyCheckin,
   SafetyContact,
+  SmsTripPass,
   StudentMe,
   StudentPreferences,
+  TimetableEntry,
   Vehicle,
+  VehicleType,
 } from "@/types/api";
 
 export class ApiClientError extends Error {
@@ -106,7 +116,12 @@ export function fetchMyPreferences(token: string): Promise<StudentPreferences> {
 
 export function updateMyPreferences(
   token: string,
-  payload: { genderOptional?: string; groupPreference: GroupPreference; privacyFlagsJson?: string }
+  payload: {
+    genderOptional?: string;
+    groupPreference: GroupPreference;
+    preferredWheelerCount?: number | null;
+    privacyFlagsJson?: string;
+  }
 ): Promise<StudentPreferences> {
   return apiRequest<StudentPreferences>("/me/preferences", { method: "PUT", token, body: payload });
 }
@@ -118,7 +133,8 @@ export function fetchMyVehicles(token: string): Promise<Vehicle[]> {
 export function registerVehicle(
   token: string,
   payload: {
-    vehicleType: "CAR" | "TWO_WHEELER";
+    vehicleType: VehicleType;
+    wheelerCount?: number;
     makeModel?: string;
     color: string;
     registrationLast4?: string;
@@ -140,6 +156,30 @@ export function fetchPickupPointsNear(
     radiusMeters: String(radiusMeters),
   });
   return apiRequest<PickupPoint[]>(`/pickup-points?${qs.toString()}`, { token });
+}
+
+export function fetchMeetHalfway(
+  token: string,
+  params: {
+    driverOriginLat: number;
+    driverOriginLng: number;
+    driverDestLat: number;
+    driverDestLng: number;
+    riderLat: number;
+    riderLng: number;
+    radiusMeters?: number;
+  }
+): Promise<MeetHalfwayCandidate[]> {
+  const qs = new URLSearchParams({
+    driverOriginLat: String(params.driverOriginLat),
+    driverOriginLng: String(params.driverOriginLng),
+    driverDestLat: String(params.driverDestLat),
+    driverDestLng: String(params.driverDestLng),
+    riderLat: String(params.riderLat),
+    riderLng: String(params.riderLng),
+    radiusMeters: String(params.radiusMeters ?? 2500),
+  });
+  return apiRequest<MeetHalfwayCandidate[]>(`/pickup-points/meet-halfway?${qs.toString()}`, { token });
 }
 
 export function createRideOffer(
@@ -178,6 +218,7 @@ export function findNearbyOffers(
     windowEnd: string;
     radiusMeters?: number;
     seatsNeeded?: number;
+    preferredWheelerCount?: number | null;
   }
 ): Promise<NearbyOfferCandidate[]> {
   const qs = new URLSearchParams({
@@ -190,6 +231,9 @@ export function findNearbyOffers(
     radiusMeters: String(params.radiusMeters ?? 3000),
     seatsNeeded: String(params.seatsNeeded ?? 1),
   });
+  if (params.preferredWheelerCount) {
+    qs.set("preferredWheelerCount", String(params.preferredWheelerCount));
+  }
   return apiRequest<NearbyOfferCandidate[]>(`/ride-offers/nearby?${qs.toString()}`, { token });
 }
 
@@ -206,6 +250,7 @@ export function createRideRequest(
     windowEnd: string;
     seatsNeeded: number;
     maxWalkMeters: number;
+    preferredWheelerCount?: number | null;
   },
   idempotencyKey: string
 ): Promise<RideRequest> {
@@ -317,6 +362,10 @@ export function stopLocationSharing(token: string, groupId: string): Promise<voi
   return apiRequest<void>(`/groups/${groupId}/location-sharing/stop`, { method: "POST", token });
 }
 
+export function dismissRouteDeviation(token: string, groupId: string): Promise<void> {
+  return apiRequest<void>(`/groups/${groupId}/route-deviation/dismiss`, { method: "POST", token });
+}
+
 export function fetchLatestLocations(token: string, groupId: string): Promise<MemberLocationView[]> {
   return apiRequest<MemberLocationView[]>(`/groups/${groupId}/location-latest`, { token });
 }
@@ -351,6 +400,62 @@ export function addSafetyContact(
   return apiRequest<SafetyContact>("/me/safety-contacts", { method: "POST", token, body: payload });
 }
 
+export function requestSafetyContactVerification(
+  token: string,
+  contactId: string
+): Promise<ContactVerificationDispatch> {
+  return apiRequest<ContactVerificationDispatch>(`/me/safety-contacts/${contactId}/verify/request`, {
+    method: "POST",
+    token,
+  });
+}
+
+export function confirmSafetyContactVerification(
+  token: string,
+  contactId: string,
+  code: string
+): Promise<SafetyContact> {
+  return apiRequest<SafetyContact>(`/me/safety-contacts/${contactId}/verify/confirm`, {
+    method: "POST",
+    token,
+    body: { code },
+  });
+}
+
+export function sendSmsTripPass(
+  token: string,
+  groupId: string,
+  safetyContactId: string,
+  idempotencyKey: string
+): Promise<SmsTripPass> {
+  return apiRequest<SmsTripPass>(`/groups/${groupId}/trip-pass/sms`, {
+    method: "POST",
+    token,
+    idempotencyKey,
+    body: { safetyContactId },
+  });
+}
+
+export function fetchSmsTripPasses(token: string, groupId: string): Promise<SmsTripPass[]> {
+  return apiRequest<SmsTripPass[]>(`/groups/${groupId}/trip-pass/sms`, { token });
+}
+
+export function presignMediaUpload(
+  token: string,
+  purpose: "PROFILE_AVATAR" | "VEHICLE_DOC",
+  contentType: string
+): Promise<PresignedUploadIntent> {
+  return apiRequest<PresignedUploadIntent>("/me/uploads/presign", {
+    method: "POST",
+    token,
+    body: { purpose, contentType },
+  });
+}
+
+export function confirmMediaUpload(token: string, intentId: string): Promise<void> {
+  return apiRequest<void>(`/me/uploads/${intentId}/confirm`, { method: "POST", token });
+}
+
 export function fetchSafeArrival(token: string, groupId: string): Promise<SafetyCheckin> {
   return apiRequest<SafetyCheckin>(`/groups/${groupId}/safe-arrival`, { token });
 }
@@ -365,6 +470,84 @@ export function respondSafeArrival(
     token,
     body: { outcome },
   });
+}
+
+export function fetchTimetable(token: string): Promise<TimetableEntry[]> {
+  return apiRequest<TimetableEntry[]>("/timetable", { token });
+}
+
+export function addTimetableEntry(
+  token: string,
+  payload: {
+    weekday: number;
+    startTime: string;
+    endTime: string;
+    timezone?: string;
+    campusLabel: string;
+    campusLat?: number;
+    campusLng?: number;
+    classLabel?: string;
+  }
+): Promise<TimetableEntry> {
+  return apiRequest<TimetableEntry>("/timetable", { method: "POST", token, body: payload });
+}
+
+export function deleteTimetableEntry(token: string, entryId: string): Promise<void> {
+  return apiRequest<void>(`/timetable/${entryId}`, { method: "DELETE", token });
+}
+
+export function fetchAutopilotSuggestions(
+  token: string,
+  originLat: number,
+  originLng: number,
+  date?: string
+): Promise<AutopilotSuggestion[]> {
+  const qs = new URLSearchParams({
+    originLat: String(originLat),
+    originLng: String(originLng),
+  });
+  if (date) qs.set("date", date);
+  return apiRequest<AutopilotSuggestion[]>(`/timetable/autopilot-suggestions?${qs.toString()}`, { token });
+}
+
+export function rescueMissedClass(
+  token: string,
+  payload: {
+    originLat: number;
+    originLng: number;
+    destLat: number;
+    destLng: number;
+    originLabel: string;
+    destinationLabel: string;
+    newWindowStart: string;
+    newWindowEnd: string;
+    seatsNeeded: number;
+    maxWalkMeters: number;
+    radiusMeters: number;
+    preferredWheelerCount?: number | null;
+    existingGroupId?: string;
+    confirmLeaveExistingGroup: boolean;
+  },
+  idempotencyKey: string
+): Promise<RescueOutcome> {
+  return apiRequest<RescueOutcome>("/timetable/rescue", {
+    method: "POST",
+    token,
+    idempotencyKey,
+    body: payload,
+  });
+}
+
+export function fetchDemandHeatmap(token: string): Promise<DemandHeatmapResponse> {
+  return apiRequest<DemandHeatmapResponse>("/demand/heatmap", { token });
+}
+
+export function fetchMyGreenScore(token: string): Promise<GreenScoreEstimate> {
+  return apiRequest<GreenScoreEstimate>("/me/green-score", { token });
+}
+
+export function fetchCampusGreenScore(token: string): Promise<GreenScoreEstimate> {
+  return apiRequest<GreenScoreEstimate>("/analytics/campus-green-score", { token });
 }
 
 export function fetchAdminReports(token: string): Promise<ReportRecord[]> {

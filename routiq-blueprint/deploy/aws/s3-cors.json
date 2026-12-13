@@ -1,0 +1,18 @@
+[
+  {
+    "AllowedHeaders": [
+      "Content-Type"
+    ],
+    "AllowedMethods": [
+      "PUT",
+      "GET"
+    ],
+    "AllowedOrigins": [
+      "https://YOUR_DOMAIN_OR_EC2_URL"
+    ],
+    "ExposeHeaders": [
+      "ETag"
+    ],
+    "MaxAgeSeconds": 3000
+  }
+]

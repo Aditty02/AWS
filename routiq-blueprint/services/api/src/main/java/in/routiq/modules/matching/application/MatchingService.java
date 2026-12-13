@@ -2,6 +2,7 @@ package in.routiq.modules.matching.application;
 
 import in.routiq.common.DomainException;
 import in.routiq.common.IdempotencyService;
+import in.routiq.config.RoutiqProperties;
 import in.routiq.modules.auth.domain.AuthenticatedStudent;
 import in.routiq.modules.geofencing.infrastructure.PickupPointRepository;
 import in.routiq.modules.matching.domain.MatchProposalRecord;
@@ -10,6 +11,7 @@ import in.routiq.modules.matching.infrastructure.MatchProposalRepository;
 import in.routiq.modules.navigation.domain.RoutingProvider;
 import in.routiq.modules.notifications.application.GroupEventBroadcaster;
 import in.routiq.modules.notifications.infrastructure.NotificationRepository;
+import in.routiq.modules.rides.domain.FareLockPolicy;
 import in.routiq.modules.rides.domain.RideOfferRecord;
 import in.routiq.modules.rides.infrastructure.RideRepository;
 import in.routiq.modules.students.application.StudentAccountService;
@@ -44,6 +46,7 @@ public class MatchingService {
     private final NotificationRepository notificationRepository;
     private final GroupEventBroadcaster groupEventBroadcaster;
     private final IdempotencyService idempotencyService;
+    private final RoutiqProperties properties;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
@@ -56,6 +59,7 @@ public class MatchingService {
         NotificationRepository notificationRepository,
         GroupEventBroadcaster groupEventBroadcaster,
         IdempotencyService idempotencyService,
+        RoutiqProperties properties,
         ObjectMapper objectMapper,
         Clock clock
     ) {
@@ -67,6 +71,7 @@ public class MatchingService {
         this.notificationRepository = notificationRepository;
         this.groupEventBroadcaster = groupEventBroadcaster;
         this.idempotencyService = idempotencyService;
+        this.properties = properties;
         this.objectMapper = objectMapper;
         this.clock = clock;
     }
@@ -108,6 +113,7 @@ public class MatchingService {
 
         UUID baseRouteSnapshotId = null;
         long baseDurationSec = 0L;
+        long baseDistanceMeters = 5000L;
         try {
             RoutingProvider.RouteResult baseRoute = routingProvider.getRoute(
                 new RoutingProvider.RouteRequest(
@@ -119,10 +125,10 @@ public class MatchingService {
                 )
             );
             baseDurationSec = baseRoute.durationSeconds();
+            baseDistanceMeters = baseRoute.distanceMeters();
             baseRouteSnapshotId = proposalRepository.insertRouteSnapshot(baseRoute, Instant.now(clock));
         } catch (DomainException ignored) {
-            // When routing provider token is unconfigured in local dev, fall back to conservative zero-route metadata
-            // without inventing fake road distances/ETAs.
+            // When routing provider token is unconfigured in local dev, fall back without inventing fake road ETAs.
         }
 
         List<MatchProposalRecord> created = new ArrayList<>();
@@ -131,6 +137,7 @@ public class MatchingService {
 
         for (var cand : candidates) {
             int detourSec = 0;
+            long candidateDistanceM = baseDistanceMeters;
             UUID candidateSnapshotId = baseRouteSnapshotId;
 
             if (baseRouteSnapshotId != null) {
@@ -147,6 +154,7 @@ public class MatchingService {
                         )
                     );
                     detourSec = (int) Math.max(0L, detourRoute.durationSeconds() - baseDurationSec);
+                    candidateDistanceM = detourRoute.distanceMeters();
                     candidateSnapshotId = proposalRepository.insertRouteSnapshot(detourRoute, now);
                 } catch (DomainException ignored) {
                     continue;
@@ -171,7 +179,9 @@ public class MatchingService {
                     cand.coarseOriginDistanceMeters(),
                     cand.maxWalkMeters(),
                     detourSec,
-                    offer.maxDetourSeconds()
+                    offer.maxDetourSeconds(),
+                    offer.wheelerCount(),
+                    cand.preferredWheelerCount()
                 )
             );
 
@@ -181,6 +191,12 @@ public class MatchingService {
 
             var nearbyPickup = pickupPointRepository.findNear(cand.originLat(), cand.originLng(), 800.0, 1);
             UUID pickupPointId = nearbyPickup.isEmpty() ? null : nearbyPickup.getFirst().id();
+
+            var fareCap = FareLockPolicy.calculate(
+                candidateDistanceM,
+                Math.max(1, cand.seatsNeeded()),
+                properties.analytics().costSharePerKmInr()
+            );
 
             String explanationJson = serializeExplanation(eval);
             MatchProposalRecord proposal = proposalRepository.upsertProposal(
@@ -192,6 +208,7 @@ public class MatchingService {
                 explanationJson,
                 detourSec,
                 cand.coarseOriginDistanceMeters(),
+                fareCap.maxStudentContributionInr(),
                 expiresAt
             );
             created.add(proposal);
@@ -271,12 +288,19 @@ public class MatchingService {
             nextStatus = "CONFIRMED";
             proposalRepository.updateProposalAcceptance(proposal.id(), driverAcc, riderAcc, nextStatus);
             UUID groupId;
+            String lockedPolicyJson = serializeMap(Map.of(
+                "lockedMaxContributionInr", proposal.estimatedCostCapInr() != null ? proposal.estimatedCostCapInr() : 0,
+                "shortfallPolicy", "LOCKED_CAP_HOST_ABSORBS_OR_RECONFIRM",
+                "reacceptanceRequiredIfCapIncreases", true,
+                "disclaimer", FareLockPolicy.DISCLAIMER
+            ));
             try {
                 groupId = proposalRepository.confirmOfferAndCreateOrJoinGroup(
                     lockedOffer,
                     lockedRequest,
                     proposal.pickupPointId(),
                     proposal.routeSnapshotId(),
+                    lockedPolicyJson,
                     now
                 );
             } catch (IllegalStateException ex) {

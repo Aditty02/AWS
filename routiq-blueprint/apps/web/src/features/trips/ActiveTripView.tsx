@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LocationNotice } from "@/components/LocationNotice";
 import { RouteMap } from "@/components/RouteMap";
+import { SmsTripPassCard } from "@/components/SmsTripPassCard";
 import { useAuthToken } from "@/hooks/useAuthToken";
 import { useGroupRealtime } from "@/hooks/useGroupRealtime";
 import {
   completeTrip,
+  dismissRouteDeviation,
   fetchGroup,
   fetchGroupRoute,
   fetchLatestLocations,
@@ -97,13 +99,29 @@ export function ActiveTripView({ groupId }: { groupId: string }) {
 
   useEffect(() => {
     function handleVisibility() {
-      setTabVisible(document.visibilityState === "visible");
+      const visible = document.visibilityState === "visible";
+      setTabVisible(visible);
+      if (visible) {
+        void syncTripState();
+      }
     }
     document.addEventListener("visibilitychange", handleVisibility);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, []);
+  }, [syncTripState]);
+
+  useEffect(() => {
+    if (!token || group?.status !== "IN_PROGRESS") {
+      return;
+    }
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void syncTripState();
+      }
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [token, group?.status, syncTripState]);
 
   useEffect(() => {
     return () => {
@@ -271,6 +289,27 @@ export function ActiveTripView({ groupId }: { groupId: string }) {
             durationSeconds={routeView?.durationSeconds}
           />
 
+          {group.deviationAlertActive ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950"
+            >
+              <div>
+                <p className="font-semibold">Route-change check</p>
+                <p className="mt-0.5">
+                  The current location appears to differ from the planned route. Check the route.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void dismissRouteDeviation(token, group.id).then(() => void syncTripState())}
+                className="min-h-10 shrink-0 rounded-lg border border-amber-400 bg-white px-3 py-1.5 font-semibold text-amber-950"
+              >
+                Dismiss
+              </button>
+            </div>
+          ) : null}
+
           {group.status === "IN_PROGRESS" ? (
             <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex items-center justify-between">
@@ -377,6 +416,19 @@ export function ActiveTripView({ groupId }: { groupId: string }) {
               </p>
               {checkin?.outcome === "SAFE_CONFIRMED" ? (
                 <p className="text-sm font-semibold text-emerald-800">Arrival confirmed safely.</p>
+              ) : checkin?.outcome === "ESCALATED" ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold text-amber-900">
+                    Alert sent to your verified emergency contact because no reply was recorded. You can still confirm safely below.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void handleSafeArrival()}
+                    className="min-h-12 w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white"
+                  >
+                    Yes, reached safely now
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -388,6 +440,8 @@ export function ActiveTripView({ groupId }: { groupId: string }) {
               )}
             </section>
           ) : null}
+
+          {token ? <SmsTripPassCard token={token} groupId={group.id} groupStatus={group.status} /> : null}
 
           <LocationNotice />
         </>

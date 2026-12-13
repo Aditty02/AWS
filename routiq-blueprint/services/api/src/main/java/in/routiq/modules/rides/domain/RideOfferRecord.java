@@ -11,6 +11,8 @@ public record RideOfferRecord(
     UUID driverStudentId,
     String driverDisplayName,
     UUID vehicleId,
+    String vehicleType,
+    int wheelerCount,
     double originLat,
     double originLng,
     double destLat,

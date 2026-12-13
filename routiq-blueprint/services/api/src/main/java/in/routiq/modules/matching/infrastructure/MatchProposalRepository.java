@@ -55,6 +55,7 @@ public class MatchProposalRepository {
             SELECT rr.id,
                    rr.rider_student_id,
                    sp.group_preference AS rider_group_pref,
+                   COALESCE(rr.preferred_wheeler_count, sp.preferred_wheeler_count) AS preferred_wheeler_count,
                    ST_Y(rr.origin_geog::geometry) AS origin_lat,
                    ST_X(rr.origin_geog::geometry) AS origin_lng,
                    ST_Y(rr.destination_geog::geometry) AS dest_lat,
@@ -86,6 +87,7 @@ public class MatchProposalRepository {
                 UUID.fromString(rs.getString("id")),
                 UUID.fromString(rs.getString("rider_student_id")),
                 rs.getString("rider_group_pref"),
+                rs.getObject("preferred_wheeler_count", Integer.class),
                 rs.getDouble("origin_lat"),
                 rs.getDouble("origin_lng"),
                 rs.getDouble("dest_lat"),
@@ -132,17 +134,18 @@ public class MatchProposalRepository {
         String explanationJson,
         int detourSeconds,
         int walkMeters,
+        Integer estimatedCostCapInr,
         Instant expiresAt
     ) {
         UUID id = jdbc.queryForObject(
             """
             INSERT INTO match_proposals (
                 offer_id, request_id, pickup_point_id, route_snapshot_id,
-                score, explanation, detour_seconds, walk_meters, expires_at, status
+                score, explanation, detour_seconds, walk_meters, estimated_cost_cap_inr, expires_at, status
             )
             VALUES (
                 :offerId, :requestId, :pickupPointId, :routeSnapshotId,
-                :score, CAST(:explanation AS jsonb), :detourSeconds, :walkMeters, :expiresAt, 'PROPOSED'
+                :score, CAST(:explanation AS jsonb), :detourSeconds, :walkMeters, :costCap, :expiresAt, 'PROPOSED'
             )
             ON CONFLICT (offer_id, request_id)
                 WHERE status IN ('PROPOSED', 'ACCEPTED_BY_DRIVER', 'ACCEPTED_BY_RIDERS')
@@ -151,6 +154,7 @@ public class MatchProposalRepository {
                 explanation = EXCLUDED.explanation,
                 detour_seconds = EXCLUDED.detour_seconds,
                 walk_meters = EXCLUDED.walk_meters,
+                estimated_cost_cap_inr = EXCLUDED.estimated_cost_cap_inr,
                 route_snapshot_id = COALESCE(EXCLUDED.route_snapshot_id, match_proposals.route_snapshot_id),
                 expires_at = EXCLUDED.expires_at,
                 updated_at = now()
@@ -165,6 +169,7 @@ public class MatchProposalRepository {
                 .addValue("explanation", explanationJson)
                 .addValue("detourSeconds", detourSeconds)
                 .addValue("walkMeters", walkMeters)
+                .addValue("costCap", estimatedCostCapInr)
                 .addValue("expiresAt", Timestamp.from(expiresAt)),
             (rs, rowNum) -> UUID.fromString(rs.getString("id"))
         );
@@ -267,6 +272,7 @@ public class MatchProposalRepository {
         LockedRequest request,
         UUID pickupPointId,
         UUID routeSnapshotId,
+        String lockedFarePolicyJson,
         Instant acceptedAt
     ) {
         int updatedSeats = jdbc.update(
@@ -298,16 +304,18 @@ public class MatchProposalRepository {
         UUID effectiveSnapshot = routeSnapshotId != null ? routeSnapshotId : offer.routeSnapshotId();
         UUID groupId = jdbc.queryForObject(
             """
-            INSERT INTO ride_groups (offer_id, route_snapshot_id, status)
-            VALUES (:offerId, :snapshotId, 'CONFIRMED')
+            INSERT INTO ride_groups (offer_id, route_snapshot_id, locked_fare_policy, status)
+            VALUES (:offerId, :snapshotId, CAST(:farePolicy AS jsonb), 'CONFIRMED')
             ON CONFLICT (offer_id) DO UPDATE SET
                 route_snapshot_id = COALESCE(ride_groups.route_snapshot_id, EXCLUDED.route_snapshot_id),
+                locked_fare_policy = COALESCE(ride_groups.locked_fare_policy, EXCLUDED.locked_fare_policy),
                 updated_at = now()
             RETURNING id
             """,
             new MapSqlParameterSource()
                 .addValue("offerId", offer.id())
-                .addValue("snapshotId", effectiveSnapshot),
+                .addValue("snapshotId", effectiveSnapshot)
+                .addValue("farePolicy", lockedFarePolicyJson),
             (rs, rowNum) -> UUID.fromString(rs.getString("id"))
         );
 
@@ -425,6 +433,7 @@ public class MatchProposalRepository {
         UUID id,
         UUID riderStudentId,
         String riderGroupPreference,
+        Integer preferredWheelerCount,
         double originLat,
         double originLng,
         double destLat,

@@ -27,3 +27,28 @@ routiq:
   cors:
     allowed-origins:
       - http://localhost:3000
+  analytics:
+    heatmap-min-bucket-count: 5
+    cost-share-per-km-inr: 6.0
+    fuel-saved-liters-per-km-assumption: 0.065
+    route-deviation-corridor-meters: 150.0
+    route-deviation-consecutive-samples: 3
+  integrations:
+    sms:
+      provider: local
+      otp-hmac-secret: test-otp-hmac-secret
+      max-passes-per-group: 3
+      escalation-delay-minutes: 15
+      region: ap-south-1
+      sns-sender-id: ROUTIQ
+      lambda-function-name: ""
+    storage:
+      provider: local
+      bucket-name: ""
+      region: ap-south-1
+      presign-expiry-minutes: 10
+    cache:
+      provider: local
+      heatmap-ttl-seconds: 60
+      region: ap-south-1
+      dynamo-table-name: routiq_ephemeral_cache

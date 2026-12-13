@@ -56,6 +56,8 @@ public class RideGroupRepository {
                    ST_X(ro.destination_geog::geometry) AS dest_lng,
                    lower(ro.departure_window) AS dep_start,
                    upper(ro.departure_window) AS dep_end,
+                   rg.locked_fare_policy::text AS locked_fare_policy,
+                   rg.deviation_alert_active,
                    rg.started_at,
                    rg.completed_at,
                    rg.created_at
@@ -77,6 +79,8 @@ public class RideGroupRepository {
                 rs.getDouble("dest_lng"),
                 rs.getTimestamp("dep_start").toInstant(),
                 rs.getTimestamp("dep_end").toInstant(),
+                rs.getString("locked_fare_policy"),
+                rs.getBoolean("deviation_alert_active"),
                 rs.getTimestamp("started_at") != null ? rs.getTimestamp("started_at").toInstant() : null,
                 rs.getTimestamp("completed_at") != null ? rs.getTimestamp("completed_at").toInstant() : null,
                 rs.getTimestamp("created_at").toInstant()
@@ -100,6 +104,8 @@ public class RideGroupRepository {
             header.destLng(),
             header.departureStart(),
             header.departureEnd(),
+            header.lockedFarePolicyJson(),
+            header.deviationAlertActive(),
             header.startedAt(),
             header.completedAt(),
             header.createdAt(),
@@ -297,6 +303,53 @@ public class RideGroupRepository {
         return rows.stream().findFirst();
     }
 
+    public Optional<GroupVehicleSummary> findVehicleSummary(UUID groupId) {
+        var rows = jdbc.query(
+            """
+            SELECT v.vehicle_type, v.wheeler_count, v.make_model, v.color, v.registration_last4
+            FROM ride_groups rg
+            JOIN ride_offers ro ON ro.id = rg.offer_id
+            JOIN vehicles v ON v.id = ro.vehicle_id
+            WHERE rg.id = :groupId
+            """,
+            new MapSqlParameterSource("groupId", groupId),
+            (rs, rowNum) -> new GroupVehicleSummary(
+                rs.getString("vehicle_type"),
+                rs.getInt("wheeler_count"),
+                rs.getString("make_model"),
+                rs.getString("color"),
+                rs.getString("registration_last4")
+            )
+        );
+        return rows.stream().findFirst();
+    }
+
+    public void appendRideEvent(UUID groupId, String eventType, String payloadJson, UUID actorStudentId) {
+        jdbc.update(
+            """
+            INSERT INTO ride_events (aggregate_id, event_type, payload, actor_student_id)
+            VALUES (:groupId, :eventType, CAST(:payload AS jsonb), :actorId)
+            """,
+            new MapSqlParameterSource()
+                .addValue("groupId", groupId)
+                .addValue("eventType", eventType)
+                .addValue("payload", payloadJson == null || payloadJson.isBlank() ? "{}" : payloadJson)
+                .addValue("actorId", actorStudentId)
+        );
+    }
+
+    /**
+     * Safe vehicle descriptor used for pickup identification and no-smartphone trip passes.
+     */
+    public record GroupVehicleSummary(
+        String vehicleType,
+        int wheelerCount,
+        String makeModel,
+        String color,
+        String registrationLast4
+    ) {
+    }
+
     private record GroupHeaderRow(
         UUID id,
         UUID offerId,
@@ -310,6 +363,8 @@ public class RideGroupRepository {
         double destLng,
         Instant departureStart,
         Instant departureEnd,
+        String lockedFarePolicyJson,
+        boolean deviationAlertActive,
         Instant startedAt,
         Instant completedAt,
         Instant createdAt

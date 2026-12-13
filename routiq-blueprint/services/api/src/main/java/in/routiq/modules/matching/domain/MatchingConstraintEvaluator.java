@@ -30,6 +30,9 @@ public final class MatchingConstraintEvaluator {
         if (input.seatsAvailable() < input.seatsNeeded()) {
             return EvaluationResult.rejected("SEAT_CAPACITY_REACHED");
         }
+        if (input.preferredWheelerCount() != null && input.offerWheelerCount() != input.preferredWheelerCount()) {
+            return EvaluationResult.rejected("WHEELER_MISMATCH");
+        }
         boolean overlaps = !input.offerEnd().isBefore(input.requestStart())
             && !input.requestEnd().isBefore(input.offerStart());
         if (!overlaps) {
@@ -58,7 +61,8 @@ public final class MatchingConstraintEvaluator {
         double clampedScore = Math.max(1.0, Math.min(100.0, rawScore));
 
         String reason = String.format(
-            "Matched because pickup is %d minutes away, departure differs by %d minutes, and estimated detour is %d minutes.",
+            "Matched (%d-wheeler) because pickup is %d minutes away, departure differs by %d minutes, and estimated detour is %d minutes.",
+            input.offerWheelerCount(),
             pickupMinutes,
             departureDiffMinutes,
             detourMinutes
@@ -108,8 +112,36 @@ public final class MatchingConstraintEvaluator {
         int walkMeters,
         int maxWalkMeters,
         int detourSeconds,
-        int maxDetourSeconds
+        int maxDetourSeconds,
+        int offerWheelerCount,
+        Integer preferredWheelerCount
     ) {
+        public CandidateInput(
+            String driverStudentId,
+            String riderStudentId,
+            boolean blockedPair,
+            String offerStatus,
+            String requestStatus,
+            int seatsAvailable,
+            int seatsNeeded,
+            Instant offerStart,
+            Instant offerEnd,
+            Instant requestStart,
+            Instant requestEnd,
+            String offerGroupPreference,
+            String riderGroupPreference,
+            int walkMeters,
+            int maxWalkMeters,
+            int detourSeconds,
+            int maxDetourSeconds
+        ) {
+            this(
+                driverStudentId, riderStudentId, blockedPair, offerStatus, requestStatus,
+                seatsAvailable, seatsNeeded, offerStart, offerEnd, requestStart, requestEnd,
+                offerGroupPreference, riderGroupPreference, walkMeters, maxWalkMeters,
+                detourSeconds, maxDetourSeconds, 4, null
+            );
+        }
     }
 
     /**

@@ -1,0 +1,6 @@
+{
+  "name": "routiq-sms-dispatcher",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "AWS Lambda handler forwarding Routiq SMS trip pass and safe-arrival escalation events to Amazon SNS"
+}

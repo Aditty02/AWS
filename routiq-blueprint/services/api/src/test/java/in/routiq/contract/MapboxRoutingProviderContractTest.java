@@ -36,7 +36,9 @@ class MapboxRoutingProviderContractTest {
             new RoutiqProperties.Auth(new RoutiqProperties.Auth.Firebase(false, "", ""), List.of("example.edu")),
             new RoutiqProperties.Location(24),
             new RoutiqProperties.Mapbox("pk.test-token", "https://api.mapbox.com", 2000),
-            new RoutiqProperties.Cors(List.of("http://localhost:3000"))
+            new RoutiqProperties.Cors(List.of("http://localhost:3000")),
+            new RoutiqProperties.Analytics(5, 6.0, 0.065, 150.0, 3),
+            RoutiqProperties.Integrations.localDefaults()
         );
         RestClient.Builder builder = RestClient.builder();
         mockServer = MockRestServiceServer.bindTo(builder).build();
