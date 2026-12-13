@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { MapboxLocationAutocomplete } from "@/components/MapboxLocationAutocomplete";
 import { useAuthToken } from "@/hooks/useAuthToken";
 import { createRideOffer, fetchMyVehicles } from "@/lib/api/client";
 import type { GroupPreference, Vehicle } from "@/types/api";
@@ -121,57 +122,39 @@ export function OfferRideView() {
         )}
       </div>
 
-      <div className="space-y-2">
-        <label htmlFor="offer-origin" className="block text-sm font-medium text-slate-700">
-          Origin
-        </label>
-        <input
-          id="offer-origin"
-          value={originLabel}
-          onChange={(e) => setOriginLabel(e.target.value)}
-          className="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-base"
-        />
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            aria-label="Offer origin latitude"
-            value={originLat}
-            onChange={(e) => setOriginLat(e.target.value)}
-            className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs"
-          />
-          <input
-            aria-label="Offer origin longitude"
-            value={originLng}
-            onChange={(e) => setOriginLng(e.target.value)}
-            className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs"
-          />
-        </div>
-      </div>
+      <MapboxLocationAutocomplete
+        label="Origin"
+        valueLabel={originLabel}
+        latitude={originLat}
+        longitude={originLng}
+        onSelect={(loc) => {
+          setOriginLabel(loc.label);
+          setOriginLat(String(loc.latitude));
+          setOriginLng(String(loc.longitude));
+        }}
+        onRawChange={(field, val) => {
+          if (field === "label") setOriginLabel(val);
+          if (field === "latitude") setOriginLat(val);
+          if (field === "longitude") setOriginLng(val);
+        }}
+      />
 
-      <div className="space-y-2">
-        <label htmlFor="offer-dest" className="block text-sm font-medium text-slate-700">
-          Destination
-        </label>
-        <input
-          id="offer-dest"
-          value={destLabel}
-          onChange={(e) => setDestLabel(e.target.value)}
-          className="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-base"
-        />
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            aria-label="Offer destination latitude"
-            value={destLat}
-            onChange={(e) => setDestLat(e.target.value)}
-            className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs"
-          />
-          <input
-            aria-label="Offer destination longitude"
-            value={destLng}
-            onChange={(e) => setDestLng(e.target.value)}
-            className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs"
-          />
-        </div>
-      </div>
+      <MapboxLocationAutocomplete
+        label="Destination"
+        valueLabel={destLabel}
+        latitude={destLat}
+        longitude={destLng}
+        onSelect={(loc) => {
+          setDestLabel(loc.label);
+          setDestLat(String(loc.latitude));
+          setDestLng(String(loc.longitude));
+        }}
+        onRawChange={(field, val) => {
+          if (field === "label") setDestLabel(val);
+          if (field === "latitude") setDestLat(val);
+          if (field === "longitude") setDestLng(val);
+        }}
+      />
 
       <div className="grid grid-cols-2 gap-3">
         <div>

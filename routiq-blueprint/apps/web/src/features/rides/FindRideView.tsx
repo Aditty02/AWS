@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { MapboxLocationAutocomplete } from "@/components/MapboxLocationAutocomplete";
 import { useAuthToken } from "@/hooks/useAuthToken";
 import {
   createRideRequest,
@@ -191,47 +192,30 @@ export function FindRideView() {
     <div className="space-y-5">
       <form onSubmit={searchOffers} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor="find-origin-label" className="text-sm font-medium text-slate-700">
-              Pickup area
-            </label>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={useCurrentGpsForOrigin}
-                className="text-xs font-semibold text-emerald-700 hover:underline"
-              >
-                Use current GPS
-              </button>
-              <button
-                type="button"
-                onClick={loadNearbyPickupPoints}
-                className="text-xs font-semibold text-sky-700 hover:underline"
-              >
-                Load nearby points
-              </button>
-            </div>
-          </div>
-          <input
-            id="find-origin-label"
-            value={originLabel}
-            onChange={(e) => setOriginLabel(e.target.value)}
-            className="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-base"
+          <MapboxLocationAutocomplete
+            label="Pickup area"
+            valueLabel={originLabel}
+            latitude={originLat}
+            longitude={originLng}
+            onUseCurrentGps={useCurrentGpsForOrigin}
+            onSelect={(loc) => {
+              setOriginLabel(loc.label);
+              setOriginLat(String(loc.latitude));
+              setOriginLng(String(loc.longitude));
+            }}
+            onRawChange={(field, val) => {
+              if (field === "label") setOriginLabel(val);
+              if (field === "latitude") setOriginLat(val);
+              if (field === "longitude") setOriginLng(val);
+            }}
           />
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              aria-label="Origin latitude"
-              value={originLat}
-              onChange={(e) => setOriginLat(e.target.value)}
-              className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs text-slate-700"
-            />
-            <input
-              aria-label="Origin longitude"
-              value={originLng}
-              onChange={(e) => setOriginLng(e.target.value)}
-              className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs text-slate-700"
-            />
-          </div>
+          <button
+            type="button"
+            onClick={loadNearbyPickupPoints}
+            className="text-xs font-semibold text-sky-700 hover:underline"
+          >
+            Load verified campus pickup points near origin →
+          </button>
         </div>
 
         {pickupPoints.length > 0 ? (
@@ -256,31 +240,22 @@ export function FindRideView() {
           </div>
         ) : null}
 
-        <div className="space-y-2">
-          <label htmlFor="find-dest-label" className="block text-sm font-medium text-slate-700">
-            Destination
-          </label>
-          <input
-            id="find-dest-label"
-            value={destLabel}
-            onChange={(e) => setDestLabel(e.target.value)}
-            className="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-base"
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              aria-label="Destination latitude"
-              value={destLat}
-              onChange={(e) => setDestLat(e.target.value)}
-              className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs text-slate-700"
-            />
-            <input
-              aria-label="Destination longitude"
-              value={destLng}
-              onChange={(e) => setDestLng(e.target.value)}
-              className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs text-slate-700"
-            />
-          </div>
-        </div>
+        <MapboxLocationAutocomplete
+          label="Destination"
+          valueLabel={destLabel}
+          latitude={destLat}
+          longitude={destLng}
+          onSelect={(loc) => {
+            setDestLabel(loc.label);
+            setDestLat(String(loc.latitude));
+            setDestLng(String(loc.longitude));
+          }}
+          onRawChange={(field, val) => {
+            if (field === "label") setDestLabel(val);
+            if (field === "latitude") setDestLat(val);
+            if (field === "longitude") setDestLng(val);
+          }}
+        />
 
         <div className="grid grid-cols-2 gap-3">
           <div>
