@@ -47,8 +47,14 @@ class Phase1RideMarketplaceIntegrationTest {
     @Test
     void fullPhase1OfferDiscoveryAndAuthorizationFlow() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
-        var driver = new AuthenticatedStudent("it-driver-" + suffix, "driver-" + suffix + "@example.edu", Set.of("STUDENT"));
-        var rider = new AuthenticatedStudent("it-rider-" + suffix, "rider-" + suffix + "@example.edu", Set.of("STUDENT"));
+        var driver = new AuthenticatedStudent("it-driver-" + suffix, "driver-" + suffix + "@kiit.ac.in", Set.of("STUDENT"));
+        var rider = new AuthenticatedStudent("it-rider-" + suffix, "rider-" + suffix + "@kiit.ac.in", Set.of("STUDENT"));
+        var nonKiit = new AuthenticatedStudent("it-ext-" + suffix, "outsider@gmail.com", Set.of("STUDENT"));
+
+        assertThatThrownBy(() -> studentAccountService.requireActiveStudent(nonKiit))
+            .isInstanceOf(DomainException.class)
+            .extracting("code")
+            .isEqualTo("DOMAIN_NOT_ALLOWED");
 
         var driverMe = studentAccountService.updateProfile(driver, "Driver Test", null, true);
         assertThat(driverMe.student().termsAcceptedAt()).isNotNull();

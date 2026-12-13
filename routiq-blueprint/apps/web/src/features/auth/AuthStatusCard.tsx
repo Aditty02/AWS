@@ -2,7 +2,7 @@
 
 import { sendSignInLinkToEmail } from "firebase/auth";
 import { useState } from "react";
-import { getPublicEnv, isFirebaseClientConfigured } from "@/lib/env";
+import { getPublicEnv, isAllowedKiitEmail, isFirebaseClientConfigured } from "@/lib/env";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
 
 const PENDING_EMAIL_KEY = "routiq_pending_email";
@@ -21,8 +21,8 @@ export function AuthStatusCard() {
     setStatusMessage(null);
 
     const trimmed = email.trim();
-    if (!trimmed.includes("@") || trimmed.startsWith("@") || trimmed.endsWith("@")) {
-      setErrorMessage("Enter a valid university email address.");
+    if (!isAllowedKiitEmail(trimmed)) {
+      setErrorMessage("Only official @kiit.ac.in student emails (e.g. 25051606@kiit.ac.in) are allowed.");
       return;
     }
 
@@ -70,7 +70,7 @@ export function AuthStatusCard() {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="student@kiit.ac.in"
+          placeholder="25051606@kiit.ac.in"
           autoComplete="email"
           className="min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 focus:border-slate-900 focus:outline-none"
         />

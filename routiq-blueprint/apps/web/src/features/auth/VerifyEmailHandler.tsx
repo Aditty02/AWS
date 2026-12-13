@@ -4,6 +4,7 @@ import { isSignInWithEmailLink, signInWithEmailLink } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fetchMe } from "@/lib/api/client";
+import { isAllowedKiitEmail } from "@/lib/env";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
 
 const PENDING_EMAIL_KEY = "routiq_pending_email";
@@ -16,6 +17,10 @@ export function VerifyEmailHandler() {
   const [status, setStatus] = useState("Verifying your university sign-in link...");
 
   async function completeVerification(email: string) {
+    if (!isAllowedKiitEmail(email)) {
+      setError("Only official @kiit.ac.in student emails are allowed.");
+      return;
+    }
     const auth = getFirebaseClientAuth();
     if (!auth) {
       setError("Firebase client is not configured.");

@@ -49,7 +49,7 @@ routiq:
       enabled: ${ROUTIQ_FIREBASE_ENABLED:true}
       project-id: ${FIREBASE_PROJECT_ID:}
       service-account-json-base64: ${FIREBASE_SERVICE_ACCOUNT_JSON_BASE64:}
-    allowed-email-domains: ${ROUTIQ_ALLOWED_EMAIL_DOMAINS:}
+    allowed-email-domains: ${ROUTIQ_ALLOWED_EMAIL_DOMAINS:kiit.ac.in}
   location:
     retention-hours: ${ROUTIQ_LOCATION_RETENTION_HOURS:24}
   mapbox:

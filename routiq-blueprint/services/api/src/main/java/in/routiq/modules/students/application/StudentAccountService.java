@@ -1,7 +1,9 @@
 package in.routiq.modules.students.application;
 
 import in.routiq.common.DomainException;
+import in.routiq.config.RoutiqProperties;
 import in.routiq.modules.auth.domain.AuthenticatedStudent;
+import in.routiq.modules.auth.domain.EmailDomainPolicy;
 import in.routiq.modules.students.domain.StudentProfileRecord;
 import in.routiq.modules.students.domain.StudentRecord;
 import in.routiq.modules.students.infrastructure.StudentRepository;
@@ -21,15 +23,29 @@ public class StudentAccountService {
     private static final Set<String> ALLOWED_GROUP_PREFERENCES = Set.of("MIXED", "WOMEN_ONLY", "MEN_ONLY");
 
     private final StudentRepository studentRepository;
+    private final RoutiqProperties properties;
     private final Clock clock;
 
-    public StudentAccountService(StudentRepository studentRepository, Clock clock) {
+    public StudentAccountService(
+        StudentRepository studentRepository,
+        RoutiqProperties properties,
+        Clock clock
+    ) {
         this.studentRepository = studentRepository;
+        this.properties = properties;
         this.clock = clock;
     }
 
     @Transactional
     public StudentRecord requireActiveStudent(AuthenticatedStudent principal) {
+        if (!EmailDomainPolicy.isAllowed(principal.universityEmail(), properties.auth().allowedEmailDomains())) {
+            throw new DomainException(
+                "DOMAIN_NOT_ALLOWED",
+                "Only verified @kiit.ac.in student emails are allowed",
+                HttpStatus.FORBIDDEN
+            );
+        }
+
         StudentRecord student = studentRepository.findByFirebaseUid(principal.firebaseUid())
             .orElseGet(() -> studentRepository.createStudentWithDefaultProfile(
                 principal.firebaseUid(),
@@ -71,8 +87,7 @@ public class StudentAccountService {
 
     @Transactional(readOnly = true)
     public StudentProfileRecord getPreferences(AuthenticatedStudent principal) {
-        StudentRecord student = studentRepository.findByFirebaseUid(principal.firebaseUid())
-            .orElseThrow(() -> new DomainException("STUDENT_NOT_FOUND", "Student profile not initialized", HttpStatus.NOT_FOUND));
+        StudentRecord student = requireActiveStudent(principal);
         return studentRepository.findProfile(student.id());
     }
 

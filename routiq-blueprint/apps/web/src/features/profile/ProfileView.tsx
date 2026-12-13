@@ -4,14 +4,18 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuthToken } from "@/hooks/useAuthToken";
 import {
+  addSafetyContact,
   fetchMe,
+  fetchMyNotifications,
   fetchMyPreferences,
   fetchMyVehicles,
+  fetchSafetyContacts,
+  markNotificationRead,
   registerVehicle,
   updateMyPreferences,
   updateMyProfile,
 } from "@/lib/api/client";
-import type { GroupPreference, StudentMe, Vehicle } from "@/types/api";
+import type { GroupPreference, NotificationItem, SafetyContact, StudentMe, Vehicle } from "@/types/api";
 
 export function ProfileView() {
   const { ready, token } = useAuthToken();
@@ -20,11 +24,19 @@ export function ProfileView() {
   const [displayName, setDisplayName] = useState("");
   const [groupPref, setGroupPref] = useState<GroupPreference>("MIXED");
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [contacts, setContacts] = useState<SafetyContact[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
   const [vehicleType, setVehicleType] = useState<"CAR" | "TWO_WHEELER">("CAR");
   const [makeModel, setMakeModel] = useState("");
   const [color, setColor] = useState("");
   const [regLast4, setRegLast4] = useState("");
   const [seatCapacity, setSeatCapacity] = useState(3);
+
+  const [contactName, setContactName] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [smsConsent, setSmsConsent] = useState(true);
+
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,12 +44,20 @@ export function ProfileView() {
     if (!token) {
       return;
     }
-    Promise.all([fetchMe(token), fetchMyPreferences(token), fetchMyVehicles(token)])
-      .then(([meRes, prefRes, vehiclesRes]) => {
+    Promise.all([
+      fetchMe(token),
+      fetchMyPreferences(token),
+      fetchMyVehicles(token),
+      fetchSafetyContacts(token),
+      fetchMyNotifications(token),
+    ])
+      .then(([meRes, prefRes, vehiclesRes, contactRes, notifRes]) => {
         setMe(meRes);
         setDisplayName(meRes.displayName);
         setGroupPref(prefRes.groupPreference);
         setVehicles(vehiclesRes);
+        setContacts(contactRes);
+        setNotifications(notifRes);
       })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Could not load student profile.");
@@ -51,7 +71,7 @@ export function ProfileView() {
   if (!token) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700">
-        <p>Sign in with your university email to view and manage your student profile, private preferences, and vehicles.</p>
+        <p>Sign in with your university email to view and manage your student profile, vehicles, and safety contacts.</p>
         <Link href="/sign-in" className="mt-3 inline-block font-semibold text-sky-700 hover:underline">
           Go to sign-in
         </Link>
@@ -97,11 +117,38 @@ export function ProfileView() {
     }
   }
 
+  async function handleAddContact(event: React.FormEvent) {
+    event.preventDefault();
+    if (!token) return;
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const created = await addSafetyContact(token, {
+        contactName: contactName.trim(),
+        contactPhoneE164: contactPhone.trim(),
+        smsConsentGranted: smsConsent,
+      });
+      setContacts((prev) => [created, ...prev]);
+      setContactName("");
+      setContactPhone("");
+      setStatusMessage("Emergency contact saved.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not add safety contact.");
+    }
+  }
+
   return (
     <div className="space-y-6">
       {me ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">{me.universityEmail}</p>
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-slate-500">{me.universityEmail}</p>
+            {me.role === "ADMIN" ? (
+              <Link href="/admin" className="text-xs font-semibold text-sky-700 hover:underline">
+                Admin console
+              </Link>
+            ) : null}
+          </div>
           <form onSubmit={saveProfile} className="mt-3 space-y-3">
             <div>
               <label htmlFor="profile-name" className="block text-sm font-medium text-slate-700">
@@ -248,6 +295,87 @@ export function ProfileView() {
             Register vehicle
           </button>
         </form>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-base font-semibold text-slate-900">Safety & emergency contacts</h2>
+        <p className="mt-1 text-xs text-slate-600">
+          Private to you and authorized safe-arrival workflows only.
+        </p>
+        {contacts.length > 0 ? (
+          <ul className="mt-3 space-y-2">
+            {contacts.map((c) => (
+              <li key={c.id} className="rounded-xl bg-slate-50 p-3 text-xs">
+                <p className="font-semibold text-slate-900">{c.contactName}</p>
+                <p className="text-slate-600">{c.contactPhoneE164}</p>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        <form onSubmit={handleAddContact} className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <input
+              required
+              value={contactName}
+              onChange={(e) => setContactName(e.target.value)}
+              placeholder="Contact name"
+              className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm"
+            />
+            <input
+              required
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+              placeholder="+919876543210"
+              className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-xs text-slate-700">
+            <input type="checkbox" checked={smsConsent} onChange={(e) => setSmsConsent(e.target.checked)} />
+            Consent to safe-arrival contact alerts when enabled
+          </label>
+          <button
+            type="submit"
+            className="min-h-11 w-full rounded-xl border border-slate-900 px-4 py-2 text-sm font-semibold text-slate-900"
+          >
+            Save safety contact
+          </button>
+        </form>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-base font-semibold text-slate-900">Notification inbox ({notifications.length})</h2>
+        {notifications.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-600">No notifications yet.</p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {notifications.map((n) => (
+              <li key={n.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-xs">
+                <div>
+                  <p className="font-semibold text-slate-900">{n.notificationType}</p>
+                  <p className="text-slate-600">{n.payloadJson}</p>
+                </div>
+                {!n.readAt ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void markNotificationRead(token, n.id).then(() =>
+                        setNotifications((prev) =>
+                          prev.map((item) => (item.id === n.id ? { ...item, readAt: new Date().toISOString() } : item))
+                        )
+                      )
+                    }
+                    className="rounded-lg border border-slate-300 px-2.5 py-1 font-medium text-slate-700"
+                  >
+                    Mark read
+                  </button>
+                ) : (
+                  <span className="text-slate-400">Read</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {statusMessage ? (

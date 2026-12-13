@@ -17,7 +17,7 @@ routiq:
     firebase:
       enabled: false
     allowed-email-domains:
-      - example.edu
+      - kiit.ac.in
   location:
     retention-hours: 24
   mapbox:

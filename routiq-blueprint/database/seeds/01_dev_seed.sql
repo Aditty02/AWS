@@ -3,14 +3,14 @@
 -- Field-verified campus coordinates must be added by an admin after physical verification.
 
 INSERT INTO allowed_email_domains (domain, active, notes)
-VALUES ('example.edu', TRUE, 'Synthetic local development domain; configure official KIIT domains via env/admin')
+VALUES ('kiit.ac.in', TRUE, 'Official KIIT student domain')
 ON CONFLICT (domain) DO NOTHING;
 
 INSERT INTO students (id, firebase_uid, university_email, role, status, verified_at, terms_accepted_at)
 VALUES
-    ('11111111-1111-1111-1111-111111111101', 'dev-uid-driver-1', 'driver1@example.edu', 'STUDENT', 'ACTIVE', now(), now()),
-    ('11111111-1111-1111-1111-111111111102', 'dev-uid-rider-1', 'rider1@example.edu', 'STUDENT', 'ACTIVE', now(), now()),
-    ('11111111-1111-1111-1111-111111111103', 'dev-uid-rider-2', 'rider2@example.edu', 'STUDENT', 'ACTIVE', now(), now())
+    ('11111111-1111-1111-1111-111111111101', 'dev-uid-driver-1', '25051601@kiit.ac.in', 'STUDENT', 'ACTIVE', now(), now()),
+    ('11111111-1111-1111-1111-111111111102', 'dev-uid-rider-1', '25051602@kiit.ac.in', 'STUDENT', 'ACTIVE', now(), now()),
+    ('11111111-1111-1111-1111-111111111103', 'dev-uid-rider-2', '25051603@kiit.ac.in', 'STUDENT', 'ACTIVE', now(), now())
 ON CONFLICT (firebase_uid) DO NOTHING;
 
 INSERT INTO student_profiles (student_id, display_name, group_preference)

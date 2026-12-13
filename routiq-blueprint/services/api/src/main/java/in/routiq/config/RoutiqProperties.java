@@ -27,7 +27,7 @@ public record RoutiqProperties(
      */
     public record Auth(
         @Valid @NotNull Firebase firebase,
-        List<String> allowedEmailDomains
+        @NotEmpty List<String> allowedEmailDomains
     ) {
         @AssertTrue(message = "FIREBASE_PROJECT_ID must be set when Firebase authentication is enabled")
         public boolean isFirebaseConfigValid() {

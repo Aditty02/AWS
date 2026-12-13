@@ -1,12 +1,21 @@
 import { getPublicEnv } from "@/lib/env";
 import type {
   GroupPreference,
+  GroupRouteView,
   HealthResponse,
+  MatchProposal,
+  MemberLocationView,
   NearbyOfferCandidate,
+  NotificationItem,
   PickupPoint,
+  PingReceipt,
+  ReportRecord,
+  RideGroupDetail,
   RideOffer,
   RideRequest,
   RouteEstimate,
+  SafetyCheckin,
+  SafetyContact,
   StudentMe,
   StudentPreferences,
   Vehicle,
@@ -69,7 +78,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiClientError(response.status, code, message);
   }
 
-  return (await response.json()) as T;
+  if (response.status === 204 || response.headers.get("content-length") === "0") {
+    return undefined as T;
+  }
+  const text = await response.text();
+  return text ? (JSON.parse(text) as T) : (undefined as T);
 }
 
 export function fetchBackendHealth(signal?: AbortSignal): Promise<HealthResponse> {
@@ -217,4 +230,165 @@ export function fetchRouteEstimate(
     destLng: String(destLng),
   });
   return apiRequest<RouteEstimate>(`/routes/estimate?${qs.toString()}`, { token });
+}
+
+export function searchOfferMatches(token: string, offerId: string, radiusMeters = 3000): Promise<MatchProposal[]> {
+  return apiRequest<MatchProposal[]>(`/ride-offers/${offerId}/match-search?radiusMeters=${radiusMeters}`, {
+    method: "POST",
+    token,
+  });
+}
+
+export function fetchMyProposals(token: string): Promise<MatchProposal[]> {
+  return apiRequest<MatchProposal[]>("/match-proposals/mine", { token });
+}
+
+export function fetchProposal(token: string, proposalId: string): Promise<MatchProposal> {
+  return apiRequest<MatchProposal>(`/match-proposals/${proposalId}`, { token });
+}
+
+export function acceptProposal(token: string, proposalId: string, idempotencyKey: string): Promise<MatchProposal> {
+  return apiRequest<MatchProposal>(`/match-proposals/${proposalId}/accept`, {
+    method: "POST",
+    token,
+    idempotencyKey,
+  });
+}
+
+export function declineProposal(token: string, proposalId: string): Promise<MatchProposal> {
+  return apiRequest<MatchProposal>(`/match-proposals/${proposalId}/decline`, { method: "POST", token });
+}
+
+export function fetchMyGroups(token: string): Promise<RideGroupDetail[]> {
+  return apiRequest<RideGroupDetail[]>("/groups/mine", { token });
+}
+
+export function fetchGroup(token: string, groupId: string): Promise<RideGroupDetail> {
+  return apiRequest<RideGroupDetail>(`/groups/${groupId}`, { token });
+}
+
+export function cancelGroupParticipation(
+  token: string,
+  groupId: string,
+  idempotencyKey: string
+): Promise<RideGroupDetail> {
+  return apiRequest<RideGroupDetail>(`/groups/${groupId}/cancel`, { method: "POST", token, idempotencyKey });
+}
+
+export function startTrip(token: string, groupId: string, idempotencyKey: string): Promise<RideGroupDetail> {
+  return apiRequest<RideGroupDetail>(`/groups/${groupId}/start`, { method: "POST", token, idempotencyKey });
+}
+
+export function markMemberPickup(token: string, groupId: string, memberId: string): Promise<RideGroupDetail> {
+  return apiRequest<RideGroupDetail>(`/groups/${groupId}/members/${memberId}/pickup`, { method: "POST", token });
+}
+
+export function markMemberDropoff(token: string, groupId: string, memberId: string): Promise<RideGroupDetail> {
+  return apiRequest<RideGroupDetail>(`/groups/${groupId}/members/${memberId}/dropoff`, { method: "POST", token });
+}
+
+export function completeTrip(token: string, groupId: string, idempotencyKey: string): Promise<RideGroupDetail> {
+  return apiRequest<RideGroupDetail>(`/groups/${groupId}/complete`, { method: "POST", token, idempotencyKey });
+}
+
+export function fetchGroupRoute(token: string, groupId: string): Promise<GroupRouteView> {
+  return apiRequest<GroupRouteView>(`/groups/${groupId}/route`, { token });
+}
+
+export function submitLocationPing(
+  token: string,
+  groupId: string,
+  payload: {
+    latitude: number;
+    longitude: number;
+    accuracyMeters: number;
+    sequenceNumber: number;
+    recordedAt: string;
+  }
+): Promise<PingReceipt> {
+  return apiRequest<PingReceipt>(`/groups/${groupId}/location-pings`, {
+    method: "POST",
+    token,
+    body: payload,
+  });
+}
+
+export function stopLocationSharing(token: string, groupId: string): Promise<void> {
+  return apiRequest<void>(`/groups/${groupId}/location-sharing/stop`, { method: "POST", token });
+}
+
+export function fetchLatestLocations(token: string, groupId: string): Promise<MemberLocationView[]> {
+  return apiRequest<MemberLocationView[]>(`/groups/${groupId}/location-latest`, { token });
+}
+
+export function fetchMyNotifications(token: string): Promise<NotificationItem[]> {
+  return apiRequest<NotificationItem[]>("/me/notifications", { token });
+}
+
+export function markNotificationRead(token: string, notificationId: string): Promise<void> {
+  return apiRequest<void>(`/me/notifications/${notificationId}/read`, { method: "POST", token });
+}
+
+export function submitReport(
+  token: string,
+  payload: { subjectStudentId: string; groupId?: string; reason: string; details?: string }
+): Promise<ReportRecord> {
+  return apiRequest<ReportRecord>("/reports", { method: "POST", token, body: payload });
+}
+
+export function blockStudent(token: string, blockedStudentId: string): Promise<void> {
+  return apiRequest<void>("/blocks", { method: "POST", token, body: { blockedStudentId } });
+}
+
+export function fetchSafetyContacts(token: string): Promise<SafetyContact[]> {
+  return apiRequest<SafetyContact[]>("/me/safety-contacts", { token });
+}
+
+export function addSafetyContact(
+  token: string,
+  payload: { contactName: string; contactPhoneE164: string; smsConsentGranted: boolean }
+): Promise<SafetyContact> {
+  return apiRequest<SafetyContact>("/me/safety-contacts", { method: "POST", token, body: payload });
+}
+
+export function fetchSafeArrival(token: string, groupId: string): Promise<SafetyCheckin> {
+  return apiRequest<SafetyCheckin>(`/groups/${groupId}/safe-arrival`, { token });
+}
+
+export function respondSafeArrival(
+  token: string,
+  groupId: string,
+  outcome: "SAFE_CONFIRMED" | "CANCELLED"
+): Promise<SafetyCheckin> {
+  return apiRequest<SafetyCheckin>(`/groups/${groupId}/safe-arrival-response`, {
+    method: "POST",
+    token,
+    body: { outcome },
+  });
+}
+
+export function fetchAdminReports(token: string): Promise<ReportRecord[]> {
+  return apiRequest<ReportRecord[]>("/admin/reports", { token });
+}
+
+export function updateAdminStudentStatus(
+  token: string,
+  studentId: string,
+  payload: { status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED"; reason: string }
+): Promise<void> {
+  return apiRequest<void>(`/admin/students/${studentId}/status`, { method: "PATCH", token, body: payload });
+}
+
+export function createVerifiedPickupPoint(
+  token: string,
+  payload: {
+    name: string;
+    latitude: number;
+    longitude: number;
+    source: string;
+    accessNotes?: string;
+    activeHours?: string;
+  }
+): Promise<{ id: string }> {
+  return apiRequest<{ id: string }>("/admin/pickup-points", { method: "POST", token, body: payload });
 }

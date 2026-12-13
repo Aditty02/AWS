@@ -9,6 +9,7 @@ export interface PublicEnv {
 }
 
 const DEFAULT_API_BASE_URL = "http://localhost:8080/api/v1";
+export const ALLOWED_UNIVERSITY_DOMAIN = "kiit.ac.in";
 
 /**
  * Reads only NEXT_PUBLIC_* values safe for browser bundles.
@@ -29,4 +30,18 @@ export function getPublicEnv(source: Record<string, string | undefined> = proces
 
 export function isFirebaseClientConfigured(env: PublicEnv = getPublicEnv()): boolean {
   return Boolean(env.firebase.apiKey && env.firebase.authDomain && env.firebase.projectId);
+}
+
+/**
+ * Client UX check for @kiit.ac.in emails; backend independently enforces the allowlist.
+ */
+export function isAllowedKiitEmail(email: string): boolean {
+  const trimmed = email.trim().toLowerCase();
+  const atIndex = trimmed.lastIndexOf("@");
+  if (atIndex <= 0 || atIndex === trimmed.length - 1) {
+    return false;
+  }
+  const localPart = trimmed.slice(0, atIndex);
+  const domain = trimmed.slice(atIndex + 1);
+  return !localPart.includes(" ") && domain === ALLOWED_UNIVERSITY_DOMAIN;
 }
