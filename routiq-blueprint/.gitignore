@@ -1,0 +1,30 @@
+# Local secrets and environment files (never commit)
+.env
+.env.*
+!.env.example
+*.local
+*firebase-adminsdk*.json
+service-account*.json
+
+# Node / Next.js
+node_modules/
+apps/web/.next/
+apps/web/out/
+apps/web/coverage/
+**/*.tsbuildinfo
+
+# Java / Gradle
+services/api/.gradle/
+services/api/build/
+.gradle/
+build/
+
+# Logs, OS, and editor artifacts
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/
+playwright-report/
+test-results/

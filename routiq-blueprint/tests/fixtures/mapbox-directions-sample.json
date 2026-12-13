@@ -1,0 +1,18 @@
+{
+  "note": "Sanitized placeholder Mapbox Directions structure for Phase 1 WireMock contract tests",
+  "code": "Ok",
+  "routes": [
+    {
+      "distance": 11420.5,
+      "duration": 1480.2,
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [85.8189, 20.3555],
+          [85.8312, 20.3114],
+          [85.8435, 20.2682]
+        ]
+      }
+    }
+  ]
+}

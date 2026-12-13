@@ -1,0 +1,29 @@
+spring:
+  flyway:
+    enabled: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration
+      - org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration
+
+logging:
+  structured:
+    format:
+      console: ""
+
+routiq:
+  auth:
+    firebase:
+      enabled: false
+    allowed-email-domains:
+      - example.edu
+  location:
+    retention-hours: 24
+  mapbox:
+    server-token: ""
+    base-url: https://api.mapbox.com
+    timeout-ms: 2000
+  cors:
+    allowed-origins:
+      - http://localhost:3000
